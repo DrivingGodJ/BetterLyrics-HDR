@@ -1,9 +1,13 @@
 using BetterLyrics.Core.Constants;
 using BetterLyrics.Core.Enums;
+using BetterLyrics.Core.Helpers;
+using BetterLyrics.WinUI3.Extensions;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using System.Numerics;
+using System.Threading.Tasks;
 
 // To learn more about WinUI, the WinUI project structure,
 // and more about our project templates, see: http://aka.ms/winui-project-info.
@@ -31,9 +35,89 @@ public sealed partial class ImageSwitcher : UserControl
         DependencyProperty.Register(nameof(SwitchType), typeof(ImageSwitchType), typeof(ImageSwitcher),
             new PropertyMetadata(ImageSwitchType.Crossfade));
 
+    private byte[]? _coverBytes;
+    private byte[]? _displayedCoverBytes;
+    private int _decodeHeight;
+    private int _coverRequest;
+    private bool _updatingCoverSize;
+    private bool _usesCoverBytes;
+    private XamlRoot? _observedRoot;
+
+    public byte[]? CoverBytes
+    {
+        get => _coverBytes;
+        set
+        {
+            if (_usesCoverBytes && ReferenceEquals(_coverBytes, value)) return;
+            _usesCoverBytes = true;
+            _coverBytes = value;
+            _decodeHeight = -1;
+            RefreshCover();
+        }
+    }
+
+    public void RefreshCover()
+    {
+        if (!_usesCoverBytes || !IsLoaded || _observedRoot == null) return;
+        _ = LoadCoverAsync();
+    }
+
+    private async Task LoadCoverAsync()
+    {
+        var bytes = _coverBytes;
+        if (bytes is not { Length: > 0 })
+        {
+            ++_coverRequest;
+            _displayedCoverBytes = null;
+            if (Source is not BitmapImage { UriSource: not null })
+                Source = BitmapImageExtensions.AlbumArtPlaceholder();
+            return;
+        }
+
+        // Measure the slot independently of the bitmap being decoded. A slot whose
+        // children are centered can have zero desired height until the first image loads.
+        var height = double.IsNaN(Height) ? ActualHeight : Height;
+        var size = AlbumArtImageHelper.GetSize(bytes);
+        var decodeHeight = AlbumArtImageHelper.GetDecodeHeight(size.Height,
+            height > 0 ? height : 256, _observedRoot!.RasterizationScale);
+        if (decodeHeight == _decodeHeight && _decodeHeight >= 0) return;
+        _decodeHeight = decodeHeight;
+        var request = ++_coverRequest;
+        var newImage = await BitmapImageExtensions.DecodeCoverAsync(bytes, decodeHeight);
+        if (request != _coverRequest || !IsLoaded) return;
+
+        _updatingCoverSize = ReferenceEquals(_displayedCoverBytes, bytes) && Source != null;
+        _displayedCoverBytes = bytes;
+        try
+        {
+            Source = newImage;
+        }
+        finally
+        {
+            _updatingCoverSize = false;
+        }
+    }
+
+    private void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => RefreshCover();
+
     public ImageSwitcher()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => RefreshCover();
+        Loaded += (_, _) =>
+        {
+            if (_observedRoot != null) _observedRoot.Changed -= RootChanged;
+            _observedRoot = XamlRoot;
+            if (_observedRoot != null) _observedRoot.Changed += RootChanged;
+            if (Source == null || _coverBytes != null) RefreshCover();
+        };
+        Unloaded += (_, _) =>
+        {
+            ++_coverRequest;
+            _decodeHeight = -1;
+            if (_observedRoot != null) _observedRoot.Changed -= RootChanged;
+            _observedRoot = null;
+        };
     }
 
     public int CornerRadiusAmount
@@ -68,6 +152,12 @@ public sealed partial class ImageSwitcher : UserControl
 
     private void UpdateSource()
     {
+        if (_updatingCoverSize)
+        {
+            AlbumArtImage.Source = Source;
+            return;
+        }
+
         switch (SwitchType)
         {
             case ImageSwitchType.Crossfade:

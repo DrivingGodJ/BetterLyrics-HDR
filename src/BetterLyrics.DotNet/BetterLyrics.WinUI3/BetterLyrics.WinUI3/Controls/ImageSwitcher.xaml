@@ -16,15 +16,11 @@
         </Grid.OpacityTransition>
         <local:ShadowImage
             x:Name="LastAlbumArtImage"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
             CornerRadiusAmount="{x:Bind CornerRadiusAmount, Mode=OneWay}"
             ShadowAmount="{x:Bind ShadowAmount, Mode=OneWay}"
             Stretch="{x:Bind Stretch, Mode=OneWay}" />
         <local:ShadowImage
             x:Name="AlbumArtImage"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
             CornerRadiusAmount="{x:Bind CornerRadiusAmount, Mode=OneWay}"
             ShadowAmount="{x:Bind ShadowAmount, Mode=OneWay}"
             Stretch="{x:Bind Stretch, Mode=OneWay}" />

@@ -12,6 +12,7 @@ namespace BetterLyrics.WinUI3.Renderer;
 
 public partial class CoverBackgroundRenderer : EffectRendererBase, IDisposable
 {
+    private const float MaxTextureEdge = 1024;
     private readonly ValueTransition<double> _crossfadeTransition;
 
     private int _blurAmount = 100;
@@ -206,7 +207,9 @@ public partial class CoverBackgroundRenderer : EffectRendererBase, IDisposable
             var targetW = imgW * scale;
             var targetH = imgH * scale;
 
-            targetCache = new CanvasRenderTarget(resourceCreator, targetW, targetH, sourceBitmap.Dpi);
+            // Keep the same DIP geometry and blur radius while using fewer texels.
+            var textureDpi = 96 * Math.Min(1f, MaxTextureEdge / Math.Max(targetW, targetH));
+            targetCache = new CanvasRenderTarget(resourceCreator, targetW, targetH, textureDpi);
 
             using (var ds = targetCache.CreateDrawingSession())
             {
@@ -216,7 +219,8 @@ public partial class CoverBackgroundRenderer : EffectRendererBase, IDisposable
                 using (var blurEffect = new GaussianBlurEffect())
                 {
                     transformEffect.Source = sourceBitmap;
-                    transformEffect.TransformMatrix = Matrix3x2.CreateScale(scale);
+                    transformEffect.TransformMatrix = Matrix3x2.CreateScale(
+                        targetW / (float)sourceBitmap.Size.Width, targetH / (float)sourceBitmap.Size.Height);
                     transformEffect.InterpolationMode = CanvasImageInterpolation.Linear;
 
                     blurEffect.Source = transformEffect;

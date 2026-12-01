@@ -7,6 +7,7 @@ using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI;
 using System;
 using System.Numerics;
+using Windows.Foundation;
 using Windows.UI;
 
 namespace BetterLyrics.WinUI3.Renderer;
@@ -19,7 +20,10 @@ public partial class FluidBackgroundRenderer : EffectRendererBase, IDisposable
 
     private float3 _c1 = float3.Zero, _c2 = float3.Zero, _c3 = float3.Zero, _c4 = float3.Zero;
 
+    // Smooth background gradients need fewer pixels than glyphs and HDR highlights.
+    private const double MaxShaderPixels = 480_000;
     private CanvasRenderTarget? _cachedRenderTarget;
+    private FluidBackgroundEffect _cachedConstants;
     private PixelShaderEffect<FluidBackgroundEffect>? _fluidEffect;
     private float _timeAccumulator;
 
@@ -70,70 +74,61 @@ public partial class FluidBackgroundRenderer : EffectRendererBase, IDisposable
     {
         if (_fluidEffect == null || !IsEnabled || Opacity <= 0) return;
 
-        float width = control.ConvertDipsToPixels((float)control.Size.Width, CanvasDpiRounding.Round);
-        float height = control.ConvertDipsToPixels((float)control.Size.Height, CanvasDpiRounding.Round);
+        var size = control.Size;
+        var width = control.ConvertDipsToPixels((float)size.Width, CanvasDpiRounding.Round);
+        var height = control.ConvertDipsToPixels((float)size.Height, CanvasDpiRounding.Round);
+        if (width <= 0 || height <= 0) return;
 
-        ICanvasImage sourceToDraw;
-
-        if (IsStatic)
-        {
-            var needsUpdateCache = _cachedRenderTarget == null ||
-                                   _cachedRenderTarget.Size.Width != control.Size.Width ||
-                                   _cachedRenderTarget.Size.Height != control.Size.Height;
-
-            if (needsUpdateCache)
-            {
-                UpdateShaderConstantBuffer(width, height);
-
-                _cachedRenderTarget?.Dispose();
-                _cachedRenderTarget = new CanvasRenderTarget(control, (float)control.Size.Width,
-                    (float)control.Size.Height, control.Dpi);
-
-                using (var cacheDs = _cachedRenderTarget.CreateDrawingSession())
-                {
-                    cacheDs.Clear(Colors.Transparent);
-                    cacheDs.DrawImage(_fluidEffect);
-                }
-            }
-
-            sourceToDraw = _cachedRenderTarget;
-        }
-        else
-        {
-            if (_cachedRenderTarget != null)
-            {
-                _cachedRenderTarget.Dispose();
-                _cachedRenderTarget = null;
-            }
-
-            UpdateShaderConstantBuffer(width, height);
-            sourceToDraw = _fluidEffect;
-        }
-
-        var center = new Vector2((float)control.Size.Width / 2, (float)control.Size.Height / 2);
-
+        var scale = Math.Min(1, Math.Sqrt(MaxShaderPixels / ((double)width * height)));
+        var center = new Vector2((float)size.Width / 2, (float)size.Height / 2);
         ApplyBreathingTransform(ds, center, isBreathingEffectEnabled);
 
-        if (Opacity >= 1.0)
+        if (IsStatic || scale < 1)
         {
-            ds.DrawImage(sourceToDraw);
+            var textureWidth = Math.Max(1, (int)(width * scale));
+            var textureHeight = Math.Max(1, (int)(height * scale));
+            var constants = GetShaderConstants(textureWidth, textureHeight);
+            var resize = _cachedRenderTarget == null ||
+                _cachedRenderTarget.SizeInPixels.Width != textureWidth ||
+                _cachedRenderTarget.SizeInPixels.Height != textureHeight;
+            if (resize)
+            {
+                _cachedRenderTarget?.Dispose();
+                _cachedRenderTarget = new CanvasRenderTarget(control, textureWidth, textureHeight, 96);
+            }
+
+            if (resize || !_cachedConstants.Equals(constants))
+            {
+                _fluidEffect.ConstantBuffer = constants;
+                using var cache = _cachedRenderTarget!.CreateDrawingSession();
+                cache.Blend = CanvasBlend.Copy;
+                cache.DrawImage(_fluidEffect);
+                _cachedConstants = constants;
+            }
+
+            ds.DrawImage(_cachedRenderTarget!, new Rect(0, 0, size.Width, size.Height),
+                new Rect(0, 0, textureWidth, textureHeight), (float)Opacity, CanvasImageInterpolation.Linear);
         }
         else
         {
-            using var opacityEffect = new OpacityEffect
+            _cachedRenderTarget?.Dispose();
+            _cachedRenderTarget = null;
+            _fluidEffect.ConstantBuffer = GetShaderConstants(width, height);
+
+            if (Opacity >= 1.0)
+                ds.DrawImage(_fluidEffect);
+            else
             {
-                Source = sourceToDraw,
-                Opacity = (float)Opacity
-            };
-            ds.DrawImage(opacityEffect);
+                using var opacityEffect = new OpacityEffect { Source = _fluidEffect, Opacity = (float)Opacity };
+                ds.DrawImage(opacityEffect);
+            }
         }
 
         ResetTransform(ds, isBreathingEffectEnabled);
     }
 
-    private void UpdateShaderConstantBuffer(float width, float height)
-    {
-        _fluidEffect!.ConstantBuffer = new FluidBackgroundEffect(
+    private FluidBackgroundEffect GetShaderConstants(float width, float height) =>
+        new(
             new float2(width, height),
             _timeAccumulator,
             _c1, _c2, _c3, _c4,
@@ -142,5 +137,4 @@ public partial class FluidBackgroundRenderer : EffectRendererBase, IDisposable
             EnableLightWave,
             EnableDithering
         );
-    }
 }

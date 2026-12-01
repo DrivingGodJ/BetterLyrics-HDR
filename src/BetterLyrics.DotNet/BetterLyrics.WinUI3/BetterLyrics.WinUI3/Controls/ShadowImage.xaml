@@ -14,8 +14,6 @@
     <Grid>
         <Grid
             x:Name="ShadowCastGrid"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
             SizeChanged="ShadowCastGrid_SizeChanged">
             <Image Source="{x:Bind Source, Mode=OneWay}" Stretch="{x:Bind Stretch, Mode=OneWay}" />
         </Grid>

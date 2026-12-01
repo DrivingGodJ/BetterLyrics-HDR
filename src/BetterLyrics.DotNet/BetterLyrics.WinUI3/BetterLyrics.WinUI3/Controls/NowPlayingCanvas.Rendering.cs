@@ -54,6 +54,7 @@ public sealed partial class NowPlayingCanvas
                         status is { WindowState: LyricsWindowState.Opened, IsMinimized: false };
         var wasVisible = _canRender;
         _canRender = canRender;
+        _ = ReloadCoverBackgroundResourcesAsync();
 
         var isPlaying = _gsmtcService.CurrentIsPlaying;
         var background = status?.LyricsBackgroundSettings;

@@ -11,6 +11,7 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Windows.Graphics.DirectX;
+using Windows.Foundation;
 
 namespace BetterLyrics.WinUI3.Renderer;
 
@@ -18,6 +19,9 @@ internal sealed class HdrLyricsPresenter : IDisposable
 {
     // FP16 scRGB defines 1.0 as 80 nits on an HDR display.
     private const float ScRgbWhiteNits = 80;
+    // A 4K swap chain otherwise draws and converts over nine million FP16 pixels per frame.
+    private const double MaxHdrPixels = 2_304_000;
+    private const double MinHdrPixels = 1_024_000;
     private const DirectXPixelFormat HdrFormat = DirectXPixelFormat.R16G16B16A16Float;
 
     private readonly object _gate = new();
@@ -34,6 +38,11 @@ internal sealed class HdrLyricsPresenter : IDisposable
     private bool _attached;
     private bool _failed;
     private bool _disposed;
+    private double _hdrPixelBudget = MaxHdrPixels;
+    private Size? _lastSurfaceSize;
+    private Size _renderedSurfaceSize;
+    private long _lastFrame;
+    private int _slowFrames;
 
     private readonly Action _invalidate;
 
@@ -82,7 +91,7 @@ internal sealed class HdrLyricsPresenter : IDisposable
 
             try
             {
-                EnsureSurface(control, (float)size.Width, (float)size.Height);
+                EnsureSurface(control, size);
 
                 using (var scene = _scene!.CreateDrawingSession())
                 {
@@ -99,6 +108,7 @@ internal sealed class HdrLyricsPresenter : IDisposable
                 }
 
                 _swapChain.Present(0);
+                TrackFrameCadence(control, size);
                 if (!_attached && !_attachPending)
                     _attachPending = _dispatcher.TryEnqueue(AttachSurface);
 
@@ -114,13 +124,22 @@ internal sealed class HdrLyricsPresenter : IDisposable
         }
     }
 
-    private void EnsureSurface(ICanvasAnimatedControl control, float width, float height)
+    private void EnsureSurface(ICanvasAnimatedControl control, Size size)
     {
-        var dpi = control.Dpi;
-        if (_scene != null && _scene.Dpi == dpi &&
-            _scene.SizeInPixels.Width == control.ConvertDipsToPixels(width, CanvasDpiRounding.Round) &&
-            _scene.SizeInPixels.Height == control.ConvertDipsToPixels(height, CanvasDpiRounding.Round))
-            return;
+        if (_lastSurfaceSize != size)
+        {
+            _lastSurfaceSize = size;
+            _lastFrame = 0;
+            _slowFrames = 0;
+            _hdrPixelBudget = MaxHdrPixels;
+        }
+
+        var width = (float)size.Width;
+        var height = (float)size.Height;
+        var dipScale = control.Dpi / 96.0;
+        var nativePixels = width * height * dipScale * dipScale;
+        var dpi = control.Dpi * (float)Math.Min(1, Math.Sqrt(_hdrPixelBudget / nativePixels));
+        if (_scene != null && _scene.Dpi == dpi && _renderedSurfaceSize == size) return;
 
         if (_swapChain == null)
             _swapChain = new CanvasSwapChain(control, width, height, dpi, HdrFormat, 2, CanvasAlphaMode.Premultiplied);
@@ -133,6 +152,24 @@ internal sealed class HdrLyricsPresenter : IDisposable
         _scene = new CanvasRenderTarget(control, width, height, dpi, HdrFormat, CanvasAlphaMode.Premultiplied);
         _outputEffect = new PixelShaderEffect<ScRgbOutputEffect>();
         _outputEffect.Sources[0] = _scene;
+        _renderedSurfaceSize = size;
+    }
+
+    private void TrackFrameCadence(ICanvasAnimatedControl control, Size size)
+    {
+        var now = Stopwatch.GetTimestamp();
+        var elapsed = Stopwatch.GetElapsedTime(_lastFrame, now);
+        _lastFrame = now;
+        var scale = control.Dpi / 96.0;
+        var nativePixels = size.Width * size.Height * scale * scale;
+        if (nativePixels <= MaxHdrPixels || _hdrPixelBudget <= MinHdrPixels) return;
+
+        // Ignore one-off delays such as changing songs or resuming after a pause.
+        _slowFrames = elapsed.TotalMilliseconds is > 28 and < 250 ? _slowFrames + 1 : 0;
+        if (_slowFrames < 8) return;
+
+        _hdrPixelBudget = Math.Max(MinHdrPixels, _hdrPixelBudget * 0.7);
+        _slowFrames = 0;
     }
 
     private void AttachSurface()

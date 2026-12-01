@@ -47,6 +47,9 @@ public sealed partial class NowPlayingPage
         AlbumArtContainer.Visibility = Visibility.Visible;
         AlbumArtMaskContainer.Margin = new Thickness(0);
         AlbumArtImageSwitcher.Margin = new Thickness(0);
+        AlbumArtImageSwitcher.Width = layout.CoverWidth;
+        AlbumArtImageSwitcher.Height = height;
+        AlbumArtImageSwitcher.RefreshCover();
         AlbumArtImageSwitcher.Stretch = Stretch.UniformToFill;
         AlbumArtGradientBrush.StartPoint = layout.IsFeatherLimited
             ? new Point(layout.FadeStart, 0) : new Point(art.FadeOutStartPointX, art.FadeOutStartPointY);

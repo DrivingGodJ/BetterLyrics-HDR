@@ -96,7 +96,7 @@
                                 Height="36"
                                 VerticalAlignment="Center">
                                 <Grid CornerRadius="4">
-                                    <local:ImageSwitcher Source="{x:Bind ViewModel.AlbumArtBytes, Converter={StaticResource ByteArrayToImageConverter}, Mode=OneWay}" />
+                                    <local:ImageSwitcher CoverBytes="{x:Bind ViewModel.AlbumArtBytes, Mode=OneWay}" />
                                 </Grid>
                                 <Grid
                                     x:Name="LyricsOpenHintGrid"
@@ -499,7 +499,7 @@
                                 Height="48"
                                 Margin="16"
                                 CornerRadius="4">
-                                <Image Source="{x:Bind ViewModel.AlbumArtBytes, Converter={StaticResource ByteArrayToImageConverter}, Mode=OneWay}" />
+                                <Image Source="{x:Bind ViewModel.AlbumArtBytes, Converter={StaticResource ByteArrayToImageConverter}, ConverterParameter=192, Mode=OneWay}" />
                             </Grid>
                             <Grid
                                 Grid.Column="1"

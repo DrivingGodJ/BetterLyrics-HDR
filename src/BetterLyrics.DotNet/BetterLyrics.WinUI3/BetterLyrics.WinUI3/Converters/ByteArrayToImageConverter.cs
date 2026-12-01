@@ -10,7 +10,12 @@ public partial class ByteArrayToImageConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        if (value is byte[] byteArray) return BitmapImageExtensions.FromByteArray(byteArray);
+        if (value is byte[] bytes)
+        {
+            int.TryParse(parameter?.ToString(), out var height);
+            if (height > 0) height = Math.Min(height, AlbumArtImageHelper.GetSize(bytes).Height);
+            return BitmapImageExtensions.FromByteArray(bytes, height);
+        }
 
         return new BitmapImage(new Uri(PathHelper.AlbumArtPlaceholderPath));
     }
