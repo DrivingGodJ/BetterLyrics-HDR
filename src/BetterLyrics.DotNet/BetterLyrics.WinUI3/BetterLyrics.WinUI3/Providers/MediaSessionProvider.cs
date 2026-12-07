@@ -17,6 +17,8 @@ public class MediaSessionProvider : IMediaSessionProvider
 {
     private readonly MediaManager.MediaSession _session;
     private readonly ILogger<MediaSessionProvider> _logger;
+    private readonly object _mediaPropertiesGate = new();
+    private int _mediaPropertiesRevision;
 
     public string SessionId { get; }
 
@@ -47,17 +49,31 @@ public class MediaSessionProvider : IMediaSessionProvider
         RefreshPlaybackStatus();
     }
 
-    public async Task TryRefreshMediaPropsAsync()
+    public async Task TryRefreshMediaPropsAsync(Action? onMetadataRefreshed = null)
     {
+        int revision;
+        lock (_mediaPropertiesGate) revision = ++_mediaPropertiesRevision;
+
         try
         {
             var mediaProperties = await _session.ControlSession?.TryGetMediaPropertiesAsync();
-            Title = mediaProperties?.Title;
-            Artist = mediaProperties?.Artist;
-            Album = mediaProperties?.AlbumTitle;
+            lock (_mediaPropertiesGate)
+            {
+                if (revision != _mediaPropertiesRevision) return;
+                Title = mediaProperties?.Title;
+                Artist = mediaProperties?.Artist;
+                Album = mediaProperties?.AlbumTitle;
+                Genres = mediaProperties?.Genres?.ToList();
+            }
 
-            Genres = mediaProperties?.Genres?.ToList();
-            Thumbnail = mediaProperties == null ? null : await mediaProperties.Thumbnail.ToByteArrayAsync();
+            // Lyrics can respond to the new track before the cover stream has finished.
+            onMetadataRefreshed?.Invoke();
+            var thumbnail = mediaProperties == null ? null : await mediaProperties.Thumbnail.ToByteArrayAsync();
+
+            lock (_mediaPropertiesGate)
+            {
+                if (revision == _mediaPropertiesRevision) Thumbnail = thumbnail;
+            }
         }
         catch (Exception ex)
         {

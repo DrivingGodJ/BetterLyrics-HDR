@@ -2,6 +2,8 @@
 using BetterLyrics.Core.Helpers;
 using BetterLyrics.Core.Interfaces.Services;
 using BetterLyrics.Core.Messages.Playback;
+using BetterLyrics.Core.Interfaces.Providers;
+using BetterLyrics.Core.Models;
 using BetterLyrics.Core.Models.Entities;
 using BetterLyrics.Core.Models.Lyrics;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -15,6 +17,10 @@ public abstract partial class GsmtcServiceBase : IGsmtcService
 {
     private readonly Debouncer _lyricsDebouncer = new();
     private readonly Debouncer _lyricsPresentationDebouncer = new();
+    private long _lyricsRequest;
+    private bool _waitingForSongInfo;
+    private string? _lyricsSourceId;
+    private (string? Id, string? Title, string? Artist, string? Album) _lyricsTrack;
 
     /// <summary>
     /// 标记本次 <see cref="CurrentLyricsData"/> 变更是否只是译文（翻译 / 音译）的显示变化
@@ -29,59 +35,131 @@ public abstract partial class GsmtcServiceBase : IGsmtcService
 
     [ObservableProperty] public partial LyricsCacheItem? CurrentLyricsSearchResult { get; private set; }
 
+    private void ObserveLyricsSource(string? sourceId)
+    {
+        if (string.Equals(sourceId, _lyricsSourceId, StringComparison.Ordinal)) return;
+        _lyricsSourceId = sourceId;
+        _lyricsTrack = default;
+        InvalidateLyricsForTrack();
+    }
+
+    private void ObserveLyricsTrack(IMediaSessionProvider session)
+    {
+        var trackId = GetTrackId(session);
+        var current = _lyricsTrack;
+        // A provider ID identifies the song even if the player edits its title or artwork.
+        // Without an ID, only conflicts between known values imply a different recording.
+        var changed = !string.IsNullOrWhiteSpace(current.Id) && !string.IsNullOrWhiteSpace(trackId)
+            ? DifferentKnownValue(current.Id, trackId)
+            : DifferentKnownValue(current.Title, session.Title) ||
+              DifferentKnownValue(current.Artist, session.Artist) ||
+              DifferentKnownValue(current.Album, session.Album);
+        if (changed)
+        {
+            current = default;
+            InvalidateLyricsForTrack();
+        }
+
+        _lyricsTrack = (KeepKnown(trackId, current.Id), KeepKnown(session.Title, current.Title),
+            KeepKnown(session.Artist, current.Artist), KeepKnown(session.Album, current.Album));
+    }
+
+    private static bool DifferentKnownValue(string? first, string? second) =>
+        !string.IsNullOrWhiteSpace(first) && !string.IsNullOrWhiteSpace(second) &&
+        !string.Equals(first.Trim(), second.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string? KeepKnown(string? value, string? fallback) =>
+        string.IsNullOrWhiteSpace(value) ? fallback : value;
+
+    private void InvalidateLyricsForTrack()
+    {
+        ++_lyricsRequest;
+        _lyricsDebouncer.Cancel();
+        _lyricsPresentationDebouncer.Cancel();
+        _waitingForSongInfo = true;
+        CurrentLyricsSearchResult = null;
+        CurrentLyricsData = _lyricsSourceId == null
+            ? LyricsDataExtensions.NotFoundPlaceholder
+            : LyricsData.GetLoadingPlaceholder(showStatus: false);
+    }
+
     public void UpdateLyrics()
     {
-        _ = _lyricsDebouncer.RunAsync(async token => await RefreshLyricsAsync(token));
+        _appUIThreadProvider.Execute(() =>
+        {
+            if (_waitingForSongInfo) return;
+
+            var request = ++_lyricsRequest;
+            var song = CurrentSongInfo;
+            _ = _lyricsDebouncer.RunAsync(token => RefreshLyricsAsync(song, request, token));
+        });
     }
 
     public void UpdateLyricsPresentation()
     {
-        var searchResult = CurrentLyricsSearchResult;
-        if (searchResult == null)
+        _appUIThreadProvider.Execute(() =>
         {
-            // 没有缓存结果（例如尚未成功获取歌词）时退回到完整刷新
-            UpdateLyrics();
-            return;
-        }
-
-        _ = _lyricsPresentationDebouncer.RunAsync(async token =>
-        {
-            var lyricsParser = new LyricsContentParser();
-            var lyricsData = await Task.Run(() => lyricsParser.Parse(searchResult, token), token);
-
-            token.ThrowIfCancellationRequested();
-
-            // 解析期间歌曲或歌词源已经变化，本次结果作废
-            if (!ReferenceEquals(CurrentLyricsSearchResult, searchResult)) return;
-
-            _isPresentationUpdate = true;
-            try
+            if (_waitingForSongInfo) return;
+            var searchResult = CurrentLyricsSearchResult;
+            if (searchResult == null)
             {
-                CurrentLyricsData = lyricsData;
+                UpdateLyrics();
+                return;
             }
-            finally
+
+            var request = _lyricsRequest;
+            _ = _lyricsPresentationDebouncer.RunAsync(async token =>
             {
-                _isPresentationUpdate = false;
-            }
+                var lyricsParser = new LyricsContentParser();
+                var lyricsData = await Task.Run(() => lyricsParser.Parse(searchResult, token), token);
+
+                await _appUIThreadProvider.RunAsync(() =>
+                {
+                    if (token.IsCancellationRequested || request != _lyricsRequest ||
+                        !ReferenceEquals(CurrentLyricsSearchResult, searchResult)) return;
+
+                    _isPresentationUpdate = true;
+                    try
+                    {
+                        CurrentLyricsData = lyricsData;
+                    }
+                    finally
+                    {
+                        _isPresentationUpdate = false;
+                    }
+                });
+            });
         });
     }
 
-    private async Task RefreshLyricsAsync(CancellationToken token)
+    private async Task RefreshLyricsAsync(SongInfo song, long request, CancellationToken token)
     {
-        if (CurrentSongInfo != SongInfoExtensions.Placeholder)
+        LyricsCacheItem? searchResult = null;
+        LyricsData? lyricsData = null;
+
+        if (song != SongInfoExtensions.Placeholder)
         {
+            var query = (SongInfo)song.Clone();
+            var searchType = CurrentMediaSourceProviderInfo?.LyricsSearchType;
             var maxRetries = _settingsService.AppSettings.GeneralSettings.MaxAutoRetryCount;
-            CurrentLyricsSearchResult = null;
 
             for (var attempt = 1; attempt <= maxRetries; attempt++)
             {
-                CurrentLyricsData = LyricsData.GetLoadingPlaceholder(attempt, maxRetries);
+                var currentAttempt = attempt;
+                var isCurrent = false;
+                await _appUIThreadProvider.RunAsync(() =>
+                {
+                    isCurrent = request == _lyricsRequest && !token.IsCancellationRequested;
+                    if (!isCurrent) return;
+                    CurrentLyricsSearchResult = null;
+                    CurrentLyricsData = LyricsData.GetLoadingPlaceholder(currentAttempt, maxRetries);
+                });
+                if (!isCurrent) return;
 
                 try
                 {
-                    CurrentLyricsSearchResult = await Task.Run(async () => await _lyrcsSearchService.SearchSmartlyAsync(
-                        CurrentSongInfo, CurrentMediaSourceProviderInfo?.LyricsSearchType, token), token);
-
+                    searchResult = await Task.Run(
+                        () => _lyrcsSearchService.SearchSmartlyAsync(query, searchType, token), token);
                     break;
                 }
                 catch (OperationCanceledException)
@@ -92,26 +170,25 @@ public abstract partial class GsmtcServiceBase : IGsmtcService
                 {
                     _logger.LogWarning(ex,
                         "Lyrics search attempt {Attempt}/{MaxRetries} failed for {Title} - {Artist}.",
-                        attempt, maxRetries, CurrentSongInfo.Title, CurrentSongInfo.Artist);
+                        attempt, maxRetries, query.Title, query.Artist);
 
                     if (attempt == maxRetries) break;
-
                     await Task.Delay((attempt * 2 - 1) * 1000, token);
                 }
             }
 
-            if (CurrentLyricsSearchResult != null)
+            if (searchResult != null)
             {
                 var lyricsParser = new LyricsContentParser();
-
-                CurrentLyricsData = await Task.Run(() => lyricsParser.Parse(CurrentLyricsSearchResult, token), token);
+                lyricsData = await Task.Run(() => lyricsParser.Parse(searchResult, token), token);
             }
         }
-        else
-        {
-            CurrentLyricsSearchResult = null;
-        }
 
-        if (CurrentLyricsSearchResult == null) CurrentLyricsData = LyricsDataExtensions.NotFoundPlaceholder;
+        await _appUIThreadProvider.RunAsync(() =>
+        {
+            if (request != _lyricsRequest || token.IsCancellationRequested) return;
+            CurrentLyricsSearchResult = searchResult;
+            CurrentLyricsData = lyricsData ?? LyricsDataExtensions.NotFoundPlaceholder;
+        });
     }
 }

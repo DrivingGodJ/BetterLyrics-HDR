@@ -16,7 +16,7 @@ namespace BetterLyrics.Core.Interfaces.Providers
         TimeSpan CurrentTime { get; }
         TimeSpan EndTime { get; }
 
-        Task TryRefreshMediaPropsAsync();
+        Task TryRefreshMediaPropsAsync(Action? onMetadataRefreshed = null);
         Task TryRefreshPlaybackStateAsync();
         Task TryRefreshTimelinePropsAsync();
 

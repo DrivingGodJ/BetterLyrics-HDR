@@ -19,6 +19,7 @@ using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using System;
@@ -69,6 +70,8 @@ public sealed partial class NowPlayingWindow : BaseWindow,
     private AppColor _backdropAccentColor = Colors.Transparent;
     private OverlayInputHelper? _overlayInputHelper;
     private TaskbarHook? _taskbarHook;
+    private DispatcherQueueTimer? _startupInputShieldTimer;
+    private bool _startupInputShield;
     private bool _taskbarPositionReady;
     private bool _isWindowVisible = true;
     private WindowMessageMonitor? _wmm;
@@ -95,6 +98,7 @@ public sealed partial class NowPlayingWindow : BaseWindow,
             this,
             status.IsWorkArea ? status.GetAppBarBounds() : status.WindowBounds);
 
+        BeginStartupInputShield();
         AppWindow.Closing += AppWindow_Closing;
 
         // An embedded lyrics window can stay visible without ever being activated.
@@ -200,6 +204,7 @@ public sealed partial class NowPlayingWindow : BaseWindow,
 
     private void InitStatus()
     {
+        MoveToTargetMonitorIfNeeded();
         SyncMinimizedState();
         OnIsShownInSwitchersChanged();
         OnTitleBarAreaChanged();
@@ -239,8 +244,43 @@ public sealed partial class NowPlayingWindow : BaseWindow,
 
         if (!Visible && !ShownWithoutActivation) Activate();
 
+        if (_startupInputShield)
+        {
+            _startupInputShieldTimer = DispatcherQueue.CreateTimer();
+            _startupInputShieldTimer.Interval = TimeSpan.FromMilliseconds(500);
+            _startupInputShieldTimer.IsRepeating = false;
+            _startupInputShieldTimer.Tick += ReleaseStartupInputShield;
+            _startupInputShieldTimer.Start();
+        }
+
         _lyricsWindowVisibilityService.NotifyWindowLoaded(LyricsWindowStatus);
         UpdateNowPlayingBarStatus();
+    }
+
+    private void BeginStartupInputShield()
+    {
+        if (LyricsWindowStatus.IsLocked || LyricsWindowStatus.IsPinToTaskbar ||
+            LyricsWindowStatus.IsWorkArea || LyricsWindowStatus.IsWallpaper) return;
+
+        // Avoid delivering pointer input before the new WinUI input island is ready.
+        _startupInputShield = true;
+        _windowManagerProvider.SetIsClickThrough(this, true);
+    }
+
+    private void ReleaseStartupInputShield(DispatcherQueueTimer sender, object args)
+    {
+        StopStartupInputShieldTimer();
+        _startupInputShield = false;
+        if (!LyricsWindowStatus.IsLocked)
+            _windowManagerProvider.SetIsClickThrough(this, false);
+    }
+
+    private void StopStartupInputShieldTimer()
+    {
+        if (_startupInputShieldTimer == null) return;
+        _startupInputShieldTimer.Stop();
+        _startupInputShieldTimer.Tick -= ReleaseStartupInputShield;
+        _startupInputShieldTimer = null;
     }
 
     private void SyncMinimizedState()
@@ -394,7 +434,7 @@ public sealed partial class NowPlayingWindow : BaseWindow,
         {
             LockToggleButtonContainer.Visibility = Visibility.Collapsed;
             UnlockButton.Opacity = 0;
-            _windowManagerProvider.SetIsClickThrough(this, false);
+            if (!_startupInputShield) _windowManagerProvider.SetIsClickThrough(this, false);
             if (LyricsWindowStatus.IsWallpaper)
             {
                 WorkerWHook.UnpinFromDesktop(this);
@@ -475,30 +515,22 @@ public sealed partial class NowPlayingWindow : BaseWindow,
     {
         var status = LyricsWindowStatus;
 
-        // Resolve the persisted identity (device path / EDID) to the GDI name that is valid for
-        // the current topology. Fall back to the legacy GDI name for settings written by older
-        // versions.
-        var target = _monitorProvider.ResolveMonitor(
-            status.MonitorDevicePath,
-            status.MonitorEdid,
-            status.MonitorDeviceName);
+        if (status.IsPinToTaskbar || status.IsWallpaper || status.IsWorkArea ||
+            AppWindow is not { } appWindow) return;
 
+        var target = _monitorProvider.ResolveMonitor(
+            status.MonitorDevicePath, status.MonitorEdid, status.MonitorDeviceName, status.MonitorBounds);
         if (target is null || string.IsNullOrEmpty(target.GdiDeviceName)) return;
 
-        var targetMonitor = target.GdiDeviceName;
+        var targetRect = _monitorProvider.GetMonitorRectFromDeviceName(target.GdiDeviceName);
+        var size = appWindow.Size;
+        var position = appWindow.Position;
+        var windowRect = new AppRect(position.X, position.Y, size.Width, size.Height);
+        // The nearest monitor can be reported even when the window is completely off-screen.
+        if (targetRect.IsEmpty || windowRect.IsEmpty || windowRect.IntersectsWith(targetRect)) return;
 
-        if (string.Equals(targetMonitor, _monitorProvider.GetPrimaryMonitorDeviceName(), StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        var currentMonitorInfo = _monitorProvider.GetMonitorInfoFromWindow(this);
-        if (string.Equals(currentMonitorInfo.Item1, targetMonitor, StringComparison.OrdinalIgnoreCase)) return;
-
-        var targetRect = _monitorProvider.GetMonitorRectFromDeviceName(targetMonitor);
-        if (targetRect == AppRect.Empty) return;
-
-        var newBounds = CalculatePlacement(status.WindowBounds, currentMonitorInfo.Item2, targetRect, true);
+        var (_, currentDisplayBounds) = _monitorProvider.GetMonitorInfoFromWindow(this);
+        var newBounds = CalculatePlacement(windowRect, currentDisplayBounds, targetRect, true);
         status.WindowBounds = newBounds;
         _windowManagerProvider.MoveAndResize(this, newBounds);
     }
@@ -602,6 +634,7 @@ public sealed partial class NowPlayingWindow : BaseWindow,
 
     protected override void OnClosed()
     {
+        StopStartupInputShieldTimer();
         StopOverlayInputHelper();
 
         DetachXamlEventHandlers();

@@ -173,7 +173,6 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
     );
 
     private readonly Debouncer _layoutDebouncer = new();
-    private readonly Debouncer _lyricsDebouncer = new();
 
     private readonly LyricsRenderer _lyricsRenderer = new();
 
@@ -197,7 +196,7 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
     private int _clearMouseScroll;
 
     private bool _isLayoutChanged;
-    private bool _isLyricsChanged = true;
+    private int _lyricsReloadPending = 1;
     private bool _isMouseInLyricsArea;
     private bool _isMousePressing;
     private bool _isMouseScrolling;
@@ -913,7 +912,6 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
             LyricsLayerOrder_CollectionChanged;
 
         _layoutDebouncer.Dispose();
-        _lyricsDebouncer.Dispose();
         _scrollChangedDebouncer.Dispose();
     }
 
@@ -1126,15 +1124,16 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
         if (_lyricsWindowStatus == null) return;
 
         // 翻译 / 音译开关：行结构与原文不变时原地更新，避免整页歌词重建
-        if (_isPresentationChanged && !_isLyricsChanged)
+        var reloadLyrics = Interlocked.Exchange(ref _lyricsReloadPending, 0) != 0;
+        if (_isPresentationChanged && !reloadLyrics)
         {
             var result = TryApplyPresentationChange();
             _isPresentationChanged = false;
 
-            if (result == PresentationApplyResult.Failed) _isLyricsChanged = true;
+            reloadLyrics = result == PresentationApplyResult.Failed;
         }
 
-        if (_isLyricsChanged)
+        if (reloadLyrics)
         {
             _isPresentationChanged = false;
             _isSoftLayoutChanged = false;
@@ -1208,7 +1207,6 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
             _isGapListChanged = false;
             _isGapLayoutChanged = false;
             _gapLayoutBefore = null;
-            _isLyricsChanged = false;
             _isLayoutChanged = true;
         }
         else if (_isGapListChanged)
@@ -1535,11 +1533,8 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
 
     private void RequestReloadLyrics()
     {
-        _ = _lyricsDebouncer.RunAsync(() =>
-        {
-            _isLyricsChanged = true;
-            RequestFrame();
-        });
+        Interlocked.Exchange(ref _lyricsReloadPending, 1);
+        RequestFrame();
     }
 
     /// <summary>
@@ -2019,6 +2014,7 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
 
     public void Receive(CurrentSongInfoChangedMessage message)
     {
+        if (message.IsMetadataOnly) return;
         ResetPlaybackState();
         ResetBrowsing();
 
