@@ -117,9 +117,9 @@ public sealed partial class NowPlayingPage
         SongInfoBackdrop.Height = rows + padding * 2;
         SongInfoBackdrop.Margin = new Thickness(0, 0, 0, layout.SongInfoBottom - padding);
 
-        var shade = IsLightText(foreground.Color) ? (byte)0 : (byte)255;
-        SongInfoContrast.Color = Color.FromArgb(136, shade, shade, shade);
-        SongInfoFeather.Color = Color.FromArgb(0, shade, shade, shade);
+        // WinUI can keep drawing the previous radial gradient after in-place stop color changes.
+        var key = IsLightText(foreground.Color) ? "SongInfoShadow" : "SongInfoGlow";
+        SongInfoBackdrop.Fill = (Brush)SongInfoBackdrop.Resources[key];
         SongInfoBackdrop.Visibility = Visibility.Visible;
     }
 

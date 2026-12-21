@@ -95,12 +95,16 @@
                 VerticalAlignment="Bottom"
                 IsHitTestVisible="False"
                 Visibility="Collapsed">
-                <Rectangle.Fill>
-                    <RadialGradientBrush Center="0,0.5" GradientOrigin="0,0.5" RadiusX="1" RadiusY="0.5">
-                        <GradientStop x:Name="SongInfoContrast" Offset="0.52" Color="#88000000" />
-                        <GradientStop x:Name="SongInfoFeather" Offset="1" Color="#00000000" />
+                <Rectangle.Resources>
+                    <RadialGradientBrush x:Key="SongInfoGlow" Center="0,0.5" GradientOrigin="0,0.5" RadiusX="1" RadiusY="0.5">
+                        <GradientStop Offset="0.52" Color="#88FFFFFF" />
+                        <GradientStop Offset="1" Color="#00FFFFFF" />
                     </RadialGradientBrush>
-                </Rectangle.Fill>
+                    <RadialGradientBrush x:Key="SongInfoShadow" Center="0,0.5" GradientOrigin="0,0.5" RadiusX="1" RadiusY="0.5">
+                        <GradientStop Offset="0.52" Color="#88000000" />
+                        <GradientStop Offset="1" Color="#00000000" />
+                    </RadialGradientBrush>
+                </Rectangle.Resources>
                 <Rectangle.OpacityTransition>
                     <ScalarTransition Duration="{x:Bind constants:Time.AnimationDuration}" />
                 </Rectangle.OpacityTransition>
