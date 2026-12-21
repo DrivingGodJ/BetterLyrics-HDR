@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>モードに一致するモニターが見つかりません</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>現在の再生ソースのアルバム アートのソースのスイッチと順序が、他のすべての再生ソースの設定を上書きします。この操作は元に戻せません。</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>すべての再生ソースに同期しますか？</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>現在の再生ソースのアルバム アートのソースのスイッチと順序を、他のすべての再生ソースに適用します</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>すべての再生ソースに同期</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>同期</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>現在の再生ソースの歌詞のソース設定、検索戦略、最小一致しきい値、順序が、他のすべての再生ソースの設定を上書きします。この操作は元に戻せません。</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>すべての再生ソースに同期しますか？</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>現在の再生ソースの歌詞のソース設定と順序を、他のすべての再生ソースに適用します</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>すべての再生ソースに同期</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>同期</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>HDR ソフトブルーム</value></data>
 </root>

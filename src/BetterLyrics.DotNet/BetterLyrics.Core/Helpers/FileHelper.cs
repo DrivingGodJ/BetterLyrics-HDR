@@ -60,6 +60,24 @@ public class FileHelper
         return sb.ToString();
     }
 
+    public static string GetImageFileExtension(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes is [0xff, 0xd8, 0xff, ..]) return ".jpg";
+        if (bytes is [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, ..]) return ".png";
+        if (bytes.StartsWith("GIF87a"u8) || bytes.StartsWith("GIF89a"u8)) return ".gif";
+        if (bytes.StartsWith("BM"u8)) return ".bmp";
+        if (bytes.Length >= 12 && bytes.StartsWith("RIFF"u8) && bytes[8..12].SequenceEqual("WEBP"u8))
+            return ".webp";
+        if (bytes is [0x49, 0x49, 42, 0, ..] or [0x4d, 0x4d, 0, 42, ..]) return ".tiff";
+        if (bytes.Length >= 12 && bytes[4..8].SequenceEqual("ftyp"u8))
+        {
+            var brand = bytes[8..12];
+            if (brand.SequenceEqual("avif"u8) || brand.SequenceEqual("avis"u8)) return ".avif";
+            if (brand.SequenceEqual("heic"u8) || brand.SequenceEqual("heix"u8)) return ".heic";
+        }
+        return ".img";
+    }
+
     public static byte[]? ReadAlbumArtCache(SongInfo songInfo, string format, string cacheFolderPath)
     {
         var cacheFilePath = Path.Combine(cacheFolderPath, SanitizeFileName($"{songInfo.ToSearchString()}{format}"));

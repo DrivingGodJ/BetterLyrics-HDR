@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>Tiada monitor ditemui yang sepadan dengan mod</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Suis dan susunan sumber kulit album sumber main balik semasa akan menimpa tetapan semua sumber main balik lain. Tindakan ini tidak boleh dibatalkan.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Segerakkan dengan semua sumber main balik?</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Gunakan suis dan susunan sumber kulit album sumber main balik semasa pada semua sumber main balik lain</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Segerakkan dengan semua sumber main balik</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Segerakkan</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Tetapan, strategi carian, ambang padanan minimum dan susunan sumber lirik sumber main balik semasa akan menimpa tetapan semua sumber main balik lain. Tindakan ini tidak boleh dibatalkan.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Segerakkan dengan semua sumber main balik?</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Gunakan tetapan dan susunan sumber lirik sumber main balik semasa pada semua sumber main balik lain</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Segerakkan dengan semua sumber main balik</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Segerakkan</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>Cahaya HDR lembut</value></data>
 </root>

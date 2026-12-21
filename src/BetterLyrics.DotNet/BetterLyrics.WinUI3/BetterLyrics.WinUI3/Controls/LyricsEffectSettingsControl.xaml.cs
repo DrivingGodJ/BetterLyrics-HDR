@@ -118,6 +118,8 @@ public sealed partial class LyricsEffectSettingsControl : UserControl
     private void OnAdvancedColorChanged(DisplayInformation sender, object args) =>
         DispatcherQueue.TryEnqueue(UpdateHdrToggle);
 
+    private bool CanUseBloom(bool hdr, bool glow) => hdr && glow;
+
     private void UpdateHdrToggle()
     {
         try

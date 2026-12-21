@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>Aucun écran correspondant à ce mode n'a été détecté.</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Les interrupteurs et l'ordre des sources de pochettes de la source de lecture actuelle remplaceront ceux de toutes les autres sources de lecture. Cette action est irréversible.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Synchroniser avec toutes les sources de lecture ?</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Appliquer les interrupteurs et l'ordre des sources de pochettes de la source de lecture actuelle à toutes les autres sources de lecture</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Synchroniser avec toutes les sources de lecture</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Synchroniser</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>La configuration, la stratégie de recherche, le seuil de correspondance minimal et l'ordre des sources de paroles de la source de lecture actuelle remplaceront ceux de toutes les autres sources de lecture. Cette action est irréversible.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Synchroniser avec toutes les sources de lecture ?</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Appliquer la configuration et l'ordre des sources de paroles de la source de lecture actuelle à toutes les autres sources de lecture</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Synchroniser avec toutes les sources de lecture</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Synchroniser</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>Halo HDR doux</value></data>
 </root>

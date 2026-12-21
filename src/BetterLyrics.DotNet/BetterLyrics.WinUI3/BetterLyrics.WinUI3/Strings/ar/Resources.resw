@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>لم يتم العثور على شاشة تتوافق مع هذا الوضع</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>سيتم استبدال مفاتيح مصادر أغلفة الألبومات وترتيبها لدى جميع مصادر التشغيل الأخرى بما لدى مصدر التشغيل الحالي. لا يمكن التراجع عن هذا الإجراء.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>مزامنة مع جميع مصادر التشغيل؟</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>تطبيق مفاتيح مصادر أغلفة الألبومات وترتيبها لمصدر التشغيل الحالي على جميع مصادر التشغيل الأخرى</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>المزامنة مع جميع مصادر التشغيل</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>مزامنة</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>ستحل إعدادات مصادر الكلمات واستراتيجية البحث وأدنى حدّ للتطابق والترتيب الخاصة بمصدر التشغيل الحالي محل إعدادات جميع مصادر التشغيل الأخرى. لا يمكن التراجع عن هذا الإجراء.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>مزامنة مع جميع مصادر التشغيل؟</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>تطبيق إعدادات مصادر الكلمات وترتيبها لمصدر التشغيل الحالي على جميع مصادر التشغيل الأخرى</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>المزامنة مع جميع مصادر التشغيل</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>مزامنة</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>توهج HDR ناعم</value></data>
 </root>

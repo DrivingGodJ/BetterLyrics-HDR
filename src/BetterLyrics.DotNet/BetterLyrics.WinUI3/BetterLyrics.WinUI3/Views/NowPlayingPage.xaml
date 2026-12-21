@@ -89,6 +89,23 @@
                 </Grid>
             </Grid>
 
+            <Rectangle
+                x:Name="SongInfoBackdrop"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+                <Rectangle.Fill>
+                    <RadialGradientBrush Center="0,0.5" GradientOrigin="0,0.5" RadiusX="1" RadiusY="0.5">
+                        <GradientStop x:Name="SongInfoContrast" Offset="0.52" Color="#88000000" />
+                        <GradientStop x:Name="SongInfoFeather" Offset="1" Color="#00000000" />
+                    </RadialGradientBrush>
+                </Rectangle.Fill>
+                <Rectangle.OpacityTransition>
+                    <ScalarTransition Duration="{x:Bind constants:Time.AnimationDuration}" />
+                </Rectangle.OpacityTransition>
+            </Rectangle>
+
             <Grid x:Name="SongTitleContainer" Visibility="Collapsed">
                 <Grid.OpacityTransition>
                     <ScalarTransition Duration="{x:Bind constants:Time.AnimationDuration}" />
@@ -116,6 +133,7 @@
                             <Grid x:Name="TitleShadowHost" IsHitTestVisible="False" />
                             <TextBlock
                                 x:Name="TitleTextBlock"
+                                SizeChanged="SongInfoText_SizeChanged"
                                 Padding="2,0"
                                 FontWeight="{x:Bind LyricsWindowStatus.LyricsStyleSettings.LyricsFontWeight, Converter={StaticResource LyricsFontWeightToFontWeightConverter}, Mode=OneWay}"
                                 TextTrimming="None" />
@@ -151,6 +169,7 @@
                             <Grid x:Name="ArtistShadowHost" IsHitTestVisible="False" />
                             <TextBlock
                                 x:Name="ArtistsTextBlock"
+                                SizeChanged="SongInfoText_SizeChanged"
                                 Padding="2,0"
                                 FontWeight="{x:Bind LyricsWindowStatus.LyricsStyleSettings.LyricsFontWeight, Converter={StaticResource LyricsFontWeightToFontWeightConverter}, Mode=OneWay}"
                                 Opacity="0.6"

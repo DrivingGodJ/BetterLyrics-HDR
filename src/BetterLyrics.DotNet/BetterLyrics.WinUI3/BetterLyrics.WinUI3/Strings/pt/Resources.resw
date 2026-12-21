@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>Não foi encontrado nenhum monitor que corresponda ao modo</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Os interruptores e a ordem das fontes de capas da origem de reprodução atual substituirão os de todas as outras origens de reprodução. Esta ação não pode ser anulada.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Sincronizar com todas as origens de reprodução?</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Aplicar os interruptores e a ordem das fontes de capas da origem de reprodução atual a todas as outras origens de reprodução</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Sincronizar com todas as origens de reprodução</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Sincronizar</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>As configurações, a estratégia de pesquisa, o limite mínimo de correspondência e a ordem das fontes de letras da origem de reprodução atual substituirão os de todas as outras origens de reprodução. Esta ação não pode ser anulada.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Sincronizar com todas as origens de reprodução?</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Aplicar as configurações e a ordem das fontes de letras da origem de reprodução atual a todas as outras origens de reprodução</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Sincronizar com todas as origens de reprodução</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Sincronizar</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>Brilho HDR suave</value></data>
 </root>

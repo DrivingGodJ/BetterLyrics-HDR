@@ -23,6 +23,7 @@ public abstract class LyricsLineRendererBase
     public double LyricsWidth { get; set; }
     public double LyricsHeight { get; set; }
     public float HdrHighlightGain { get; set; } = 1;
+    internal HdrLyricsBloom? Bloom { get; set; }
 
     public RenderLyricsLine? Line { get; set; }
     public LyricsWindowStatus? LyricsWindowStatus { get; set; }
@@ -113,8 +114,21 @@ public abstract class LyricsLineRendererBase
             var opacity = MathF.Max((float)Line.PlayedPrimaryOpacityTransition.Value,
                 (float)Line.UnplayedPrimaryOpacityTransition.Value);
             if (double.IsNaN(opacity)) return;
+            // Reuse the existing masks for the outgoing primary line. Translations retain their own tint.
+            if (Line.IsFadingOutPlayedColor)
+            {
+                Line.UnplayedFillTint!.Color = ColorExtensions.FromAppColor(Line.PlayedFillColorTransition.Value);
+                Line.UnplayedStrokeTint!.Color = ColorExtensions.FromAppColor(Line.PlayedStrokeColorTransition.Value);
+            }
+
             DrawImageWithEffects(ds, Line, TextEffectSlot.Primary, Line.UnplayedComposite,
                 srcRect, destRect, Line.BlurAmountTransition.Value, opacity);
+
+            if (Line.IsFadingOutPlayedColor)
+            {
+                Line.UnplayedFillTint!.Color = ColorExtensions.FromAppColor(Line.UnplayedFillColorTransition.Value);
+                Line.UnplayedStrokeTint!.Color = ColorExtensions.FromAppColor(Line.UnplayedStrokeColorTransition.Value);
+            }
         }
     }
 
@@ -216,9 +230,34 @@ public abstract class LyricsLineRendererBase
         else
         {
             var endCharIndex = subLineRegion.CharacterIndex + subLineRegion.CharacterCount;
+            if (Bloom != null && hdrFill != null)
+                DrawBloom(ds, subLineRegion.CharacterIndex, endCharIndex, playedFill);
             for (var i = subLineRegion.CharacterIndex; i < endCharIndex; i++)
                 DrawSingleCharacter(ds, i, finalOutputImage, hdrFill, normalBoost, playedFill);
         }
+    }
+
+    private void DrawBloom(CanvasDrawingSession ds, int start, int end, Color color)
+    {
+        if (Line?.CachedFill == null || LyricsWindowStatus == null || Bloom == null) return;
+        Bloom.BeginRegion();
+        var radius = 0f;
+        for (var i = start; i < Math.Min(end, Line.PrimaryRenderChars.Count); i++)
+        {
+            var character = Line.PrimaryRenderChars[i];
+            var blur = (float)character.GlowTransition.Value;
+            var progress = Math.Clamp(character.ProgressPlayed, 0, 1);
+            if (!(blur > 0 && progress > 0)) continue;
+
+            var (source, destination) = GetCharacterRects(character, Line, LyricsWindowStatus.LyricsStyleSettings.AutoWrap);
+            var strength = EasingHelper.SmoothStep(Math.Clamp(blur / 4, 0, 1));
+            var passed = EasingHelper.SmoothStep(Math.Clamp((float)(progress - 0.65) / 0.35f, 0, 1));
+            Bloom.Add(GetPlayedCharCropRect(source, progress), GetPlayedCharCropRect(destination, progress),
+                strength * (1 - 0.76f * passed));
+            radius = Math.Max(radius, (float)Math.Clamp(Math.Max(source.Width, source.Height) * 0.28, 5, 24));
+        }
+
+        Bloom.Draw(ds, Line.CachedFill, HdrHighlightGain, color, radius);
     }
 
     private void DrawSingleCharacter(CanvasDrawingSession ds, int charIndex, ICanvasImage source,

@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>ไม่พบจอภาพที่ตรงกับโหมดนี้</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>สวิตช์และลำดับแหล่งปกอัลบั้มของแหล่งเล่นปัจจุบันจะเขียนทับของแหล่งเล่นอื่นทั้งหมด การกระทำนี้ไม่สามารถย้อนกลับได้</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>ซิงค์กับแหล่งเล่นทั้งหมดหรือไม่</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>ใช้สวิตช์และลำดับแหล่งปกอัลบั้มของแหล่งเล่นปัจจุบันกับแหล่งเล่นอื่นทั้งหมด</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>ซิงค์กับแหล่งเล่นทั้งหมด</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>ซิงค์</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>การกำหนดค่า กลยุทธ์การค้นหา เกณฑ์การตรงกันขั้นต่ำ และลำดับแหล่งเนื้อเพลงของแหล่งเล่นปัจจุบันจะเขียนทับของแหล่งเล่นอื่นทั้งหมด การกระทำนี้ไม่สามารถย้อนกลับได้</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>ซิงค์กับแหล่งเล่นทั้งหมดหรือไม่</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>ใช้การกำหนดค่าและลำดับแหล่งเนื้อเพลงของแหล่งเล่นปัจจุบันกับแหล่งเล่นอื่นทั้งหมด</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>ซิงค์กับแหล่งเล่นทั้งหมด</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>ซิงค์</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>แสงเรือง HDR แบบนุ่มนวล</value></data>
 </root>

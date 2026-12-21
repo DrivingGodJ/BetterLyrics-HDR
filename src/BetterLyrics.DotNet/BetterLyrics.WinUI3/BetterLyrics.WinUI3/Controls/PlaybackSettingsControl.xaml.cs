@@ -3,6 +3,7 @@ using BetterLyrics.Core.Extensions;
 using BetterLyrics.Core.Helpers;
 using BetterLyrics.Core.Helpers.Lyrics;
 using BetterLyrics.Core.Interfaces.Providers;
+using BetterLyrics.Core.Interfaces.Services;
 using BetterLyrics.Core.Models.Settings;
 using BetterLyrics.Core.ViewModels;
 using CommunityToolkit.Mvvm.DependencyInjection;
@@ -66,6 +67,57 @@ public sealed partial class PlaybackSettingsControl : BaseUserControl
     public void ShowCurrentConfigPanel()
     {
         ViewModel.ShowConfigPanelCommand.Execute(ViewModel.GsmtcService.CurrentMediaSourceProviderInfo);
+    }
+
+    private bool _confirmingSourceSync;
+
+    private void SyncAlbumArtSearchProvidersToAll_Click(object sender, RoutedEventArgs e) =>
+        _ = ConfirmSourceSyncAsync(lyrics: false);
+
+    private void SyncLyricsSearchProvidersToAll_Click(object sender, RoutedEventArgs e) =>
+        _ = ConfirmSourceSyncAsync(lyrics: true);
+
+    private async Task ConfirmSourceSyncAsync(bool lyrics)
+    {
+        if (_confirmingSourceSync) return;
+        _confirmingSourceSync = true;
+        try
+        {
+            await ShowSourceSyncDialogAsync(lyrics);
+        }
+        catch (Exception ex)
+        {
+            _globalToastProvider.Show("Error", ex.Message, MessageSeverity.Error);
+        }
+        finally
+        {
+            _confirmingSourceSync = false;
+        }
+    }
+
+    private async Task ShowSourceSyncDialogAsync(bool lyrics)
+    {
+        var source = ViewModel.SelectedMediaSourceProvider;
+        if (source == null || XamlRoot == null) return;
+        var resources = Ioc.Default.GetRequiredService<ILocalizationService>();
+        var prefix = lyrics ? "LyricsSearchProvidersSyncConfirm" : "AlbumArtSearchProvidersSyncConfirm";
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = resources.GetLocalizedString(prefix + "Title"),
+            Content = resources.GetLocalizedString(prefix + "Description"),
+            PrimaryButtonText = resources.GetLocalizedString("Confirm"),
+            CloseButtonText = resources.GetLocalizedString("Cancel"),
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || !IsLoaded ||
+            !ReferenceEquals(source, ViewModel.SelectedMediaSourceProvider)) return;
+
+        var sources = ViewModel.AppSettings.MediaSourceProvidersInfo;
+        if (!sources.Contains(source)) return;
+        if (lyrics) PlaybackSourceSync.CopyLyrics(source, sources);
+        else PlaybackSourceSync.CopyAlbumArt(source, sources);
+        _globalToastProvider.Show("ActionCompleted", null, MessageSeverity.Success);
     }
 
     private void DeleteButton_Click(object sender, RoutedEventArgs e)

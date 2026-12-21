@@ -2949,4 +2949,15 @@
   <data name="MusicReportButtonToolTip.Content" xml:space="preserve">
     <value>音乐报告</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>当前播放源的专辑封面来源开关与顺序将覆盖所有其他播放源，此操作无法撤销。</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>同步到全部播放源？</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>将当前播放源的专辑封面来源开关与顺序同步到所有其他播放源</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>同步到全部播放源</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>同步</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>当前播放源的歌词来源设置、搜索策略、最低匹配阈值与顺序将覆盖所有其他播放源，此操作无法撤销。</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>同步到全部播放源？</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>将当前播放源的歌词来源设置与顺序同步到所有其他播放源</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>同步到全部播放源</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>同步</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>HDR 柔和泛光</value></data>
 </root>

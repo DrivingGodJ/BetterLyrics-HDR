@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>Bu modla eşleşen bir monitör bulunamadı</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Geçerli çalma kaynağının albüm kapağı kaynağı anahtarları ve sırası, diğer tüm çalma kaynaklarındakilerin üzerine yazılacak. Bu işlem geri alınamaz.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Tüm çalma kaynaklarıyla eşitlensin mi?</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Geçerli çalma kaynağının albüm kapağı kaynağı anahtarlarını ve sırasını diğer tüm çalma kaynaklarına uygula</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Tüm çalma kaynaklarıyla eşitle</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Eşitle</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Geçerli çalma kaynağının şarkı sözü kaynağı ayarları, arama stratejisi, en düşük eşleşme eşiği ve sırası, diğer tüm çalma kaynaklarındakilerin üzerine yazılacak. Bu işlem geri alınamaz.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Tüm çalma kaynaklarıyla eşitlensin mi?</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Geçerli çalma kaynağının şarkı sözü kaynağı ayarlarını ve sırasını diğer tüm çalma kaynaklarına uygula</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Tüm çalma kaynaklarıyla eşitle</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Eşitle</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>Yumuşak HDR parıltısı</value></data>
 </root>

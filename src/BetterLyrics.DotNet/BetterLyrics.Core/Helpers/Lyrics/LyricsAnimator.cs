@@ -220,6 +220,9 @@ public class LyricsAnimator
                                 isMouseScrolling, lyricsEffect));
                 }
 
+                // A late palette must initialize the line on the render thread, before interpolation.
+                if (line.PlayedFillColorTransition.Value.A == 0)
+                    line.InitializeColorTransitions(albumArtThemeColors);
                 line.PlayedFillColorTransition.SetDuration(scrollDuration);
                 line.PlayedFillColorTransition.SetDelay(scrollDelay);
                 line.PlayedFillColorTransition.Start(isSecondaryLinePlaying
@@ -260,6 +263,8 @@ public class LyricsAnimator
                     }
                 }
             }
+
+            line.UpdatePlayedColorFadeState(isSecondaryLinePlaying, isSecondaryLinePlayingChanged);
 
             if (isWordAnimationEnabled)
             {

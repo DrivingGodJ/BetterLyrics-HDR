@@ -142,12 +142,11 @@ public abstract partial class GsmtcServiceBase : IGsmtcService
 
     private async Task RefreshArtAlbumAsync(bool ignoreCache, CancellationToken token)
     {
-        if (CurrentSongInfo != SongInfoExtensions.Placeholder)
-            AlbumArtBytes =
-                await Task.Run(
-                    async () => await _albumArtSearchService.SearchAsync(CurrentSongInfo, _smtcAlbumArtBuffer,
-                        ignoreCache, token), token);
-        else
-            AlbumArtBytes = null;
+        var song = CurrentSongInfo;
+        var buffer = _smtcAlbumArtBuffer;
+        var art = song == SongInfoExtensions.Placeholder ? null :
+            await Task.Run(() => _albumArtSearchService.SearchAsync(song, buffer, ignoreCache, token), token);
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentSongInfo, song) && !_waitingForSongInfo)
+            AlbumArtBytes = art;
     }
 }

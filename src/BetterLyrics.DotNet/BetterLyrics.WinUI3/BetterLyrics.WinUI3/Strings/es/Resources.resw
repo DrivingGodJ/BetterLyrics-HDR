@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>No se ha encontrado ningún monitor que coincida con el modo</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Los interruptores y el orden de los orígenes de portadas del origen de reproducción actual sobrescribirán los de todos los demás orígenes de reproducción. Esta acción no se puede deshacer.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>¿Sincronizar con todos los orígenes de reproducción?</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Aplicar los interruptores y el orden de los orígenes de portadas del origen de reproducción actual a todos los demás orígenes de reproducción</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Sincronizar con todos los orígenes de reproducción</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Sincronizar</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>La configuración, la estrategia de búsqueda, el umbral mínimo de coincidencia y el orden de los orígenes de letras del origen de reproducción actual sobrescribirán los de todos los demás orígenes de reproducción. Esta acción no se puede deshacer.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>¿Sincronizar con todos los orígenes de reproducción?</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Aplicar la configuración y el orden de los orígenes de letras del origen de reproducción actual a todos los demás orígenes de reproducción</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Sincronizar con todos los orígenes de reproducción</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Sincronizar</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>Resplandor HDR suave</value></data>
 </root>

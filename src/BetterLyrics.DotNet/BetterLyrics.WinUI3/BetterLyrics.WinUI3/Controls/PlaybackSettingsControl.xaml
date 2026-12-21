@@ -364,6 +364,10 @@
                                                             </DataTemplate>
                                                         </ListView.ItemTemplate>
                                                     </ListView>
+                                                    <controls:SettingsCard x:Uid="AlbumArtSearchProvidersSyncToAll">
+                                                        <Button x:Uid="AlbumArtSearchProvidersSyncToAllButton"
+                                                                Click="SyncAlbumArtSearchProvidersToAll_Click" />
+                                                    </controls:SettingsCard>
                                                 </StackPanel>
                                             </Expander>
 
@@ -450,6 +454,10 @@
                                                             </DataTemplate>
                                                         </ListView.ItemTemplate>
                                                     </ListView>
+                                                    <controls:SettingsCard x:Uid="LyricsSearchProvidersSyncToAll">
+                                                        <Button x:Uid="LyricsSearchProvidersSyncToAllButton"
+                                                                Click="SyncLyricsSearchProvidersToAll_Click" />
+                                                    </controls:SettingsCard>
                                                 </StackPanel>
                                             </Expander>
                                         </StackPanel>

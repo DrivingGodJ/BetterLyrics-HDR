@@ -74,6 +74,8 @@ public abstract partial class GsmtcServiceBase : IGsmtcService
     private void InvalidateLyricsForTrack()
     {
         ++_lyricsRequest;
+        _albumArtDebouncer.Cancel();
+        _lxMusicAlbumArtBytes = null;
         _lyricsDebouncer.Cancel();
         _lyricsPresentationDebouncer.Cancel();
         _waitingForSongInfo = true;

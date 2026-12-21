@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>Tidak ditemukan monitor yang sesuai dengan mode tersebut</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Tombol dan urutan sumber sampul album dari sumber pemutaran saat ini akan menimpa milik semua sumber pemutaran lainnya. Tindakan ini tidak dapat dibatalkan.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Sinkronkan ke semua sumber pemutaran?</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Terapkan tombol dan urutan sumber sampul album dari sumber pemutaran saat ini ke semua sumber pemutaran lainnya</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Sinkronkan ke semua sumber pemutaran</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Sinkronkan</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Pengaturan, strategi pencarian, ambang kecocokan minimum, dan urutan sumber lirik dari sumber pemutaran saat ini akan menimpa milik semua sumber pemutaran lainnya. Tindakan ini tidak dapat dibatalkan.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Sinkronkan ke semua sumber pemutaran?</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Terapkan pengaturan dan urutan sumber lirik dari sumber pemutaran saat ini ke semua sumber pemutaran lainnya</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Sinkronkan ke semua sumber pemutaran</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Sinkronkan</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>Pendar HDR lembut</value></data>
 </root>

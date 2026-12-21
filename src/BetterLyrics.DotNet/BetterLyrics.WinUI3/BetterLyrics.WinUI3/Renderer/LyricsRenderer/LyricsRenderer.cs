@@ -21,6 +21,7 @@ public partial class LyricsRenderer : EffectRendererBase, IDisposable
 
     private readonly EdgeFadeMaskRenderer _edgeFadeMaskRenderer = new();
     private readonly GapIndicatorRenderer _gapIndicatorRenderer = new();
+    private HdrLyricsBloom? _bloom;
 
     // 每行独立的高亮动画状态，保证从一行划到另一行时旧高亮淡出、新高亮淡入
     private readonly Dictionary<int, LineHighlightAnimation> _lineHighlightAnimations = new();
@@ -58,10 +59,23 @@ public partial class LyricsRenderer : EffectRendererBase, IDisposable
     public void Dispose()
     {
         _edgeFadeMaskRenderer.Dispose();
+        ReleaseBloom();
+    }
+
+    internal void ReleaseBloom()
+    {
+        _bloom?.Dispose();
+        _bloom = null;
     }
 
     public void Draw(ICanvasAnimatedControl control, CanvasDrawingSession ds, float hdrHighlightGain = 1)
     {
+        if (hdrHighlightGain <= 1 || LyricsWindowStatus?.LyricsEffectSettings is not
+            { IsLyricsHdrGlowEnabled: true, IsLyricsGlowEffectEnabled: true, IsLyricsHdrBloomEnabled: true })
+            ReleaseBloom();
+        else
+            _bloom ??= new HdrLyricsBloom();
+
         if (LyricsOpacity == 0) return;
 
         if (LyricsWindowStatus == null) return;
@@ -101,6 +115,7 @@ public partial class LyricsRenderer : EffectRendererBase, IDisposable
         lineRenderer.LyricsHeight = LyricsHeight;
         lineRenderer.LyricsWindowStatus = LyricsWindowStatus;
         lineRenderer.HdrHighlightGain = hdrHighlightGain;
+        lineRenderer.Bloom = _bloom;
 
         // 提前计算全局基准坐标
         var baseScrollX = isVertical

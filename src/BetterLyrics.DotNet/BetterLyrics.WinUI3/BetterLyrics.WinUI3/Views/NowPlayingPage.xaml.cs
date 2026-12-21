@@ -226,11 +226,13 @@ public sealed partial class NowPlayingPage : BasePage,
     {
         try
         {
+            SongInfoBackdrop.Opacity = 0;
             SongTitleContainer.Opacity = 0;
             SongArtistContainer.Opacity = 0;
             SongAlbumContainer.Opacity = 0;
             await Task.Delay(Time.AnimationDuration);
             await RenderSongInfoAsync();
+            SongInfoBackdrop.Opacity = 1;
             SongTitleContainer.Opacity = 1;
             SongArtistContainer.Opacity = 1;
             SongAlbumContainer.Opacity = 1;
@@ -353,6 +355,7 @@ public sealed partial class NowPlayingPage : BasePage,
     {
         LyricsContainer.Visibility = Visibility.Collapsed;
         AlbumArtContainer.Visibility = Visibility.Collapsed;
+        SongInfoBackdrop.Visibility = Visibility.Collapsed;
         SongTitleContainer.Visibility = Visibility.Collapsed;
         SongArtistContainer.Visibility = Visibility.Collapsed;
         SongAlbumContainer.Visibility = Visibility.Collapsed;
@@ -555,26 +558,38 @@ public sealed partial class NowPlayingPage : BasePage,
 
         if (imageBytes == null || imageBytes.Length == 0) return;
 
+        // The picker saves the original bytes without transcoding.
+        var extension = BetterLyrics.Core.Helpers.FileHelper.GetImageFileExtension(imageBytes);
         IDictionary<string, IList<string>> fileTypeChoices = new Dictionary<string, IList<string>>
         {
-            { "PNG", new List<string> { ".png" } },
-            { "JPEG", new List<string> { ".jpg", ".jpeg" } }
+            { extension[1..].ToUpperInvariant(), new List<string> { extension } }
         };
 
-        var (_, filePath) =
-            await _filePickerProvider.PickSaveFileAsync(fileTypeChoices, null, WindowType.NowPlayingWindow,
-                _lyricsWindowStatus);
+        try
+        {
+            string? suggested = null;
+            while (true)
+            {
+                var (_, filePath) = await _filePickerProvider.PickSaveFileAsync(fileTypeChoices, suggested,
+                    WindowType.NowPlayingWindow, _lyricsWindowStatus);
+                if (filePath == null) return;
+                var suffix = Path.GetExtension(filePath);
+                if (string.Equals(suffix, extension, StringComparison.OrdinalIgnoreCase) ||
+                    (extension == ".jpg" && string.Equals(suffix, ".jpeg", StringComparison.OrdinalIgnoreCase)))
+                {
+                    await File.WriteAllBytesAsync(filePath, imageBytes);
+                    _globalToastProvider.Show("ActionCompleted", null, MessageSeverity.Success);
+                    return;
+                }
 
-        if (filePath != null)
-            try
-            {
-                await File.WriteAllBytesAsync(filePath, imageBytes);
-                _globalToastProvider.Show("ActionCompleted", null, MessageSeverity.Success);
+                // Ask for the corrected name so overwrites always go through the file picker.
+                suggested = Path.ChangeExtension(Path.GetFileName(filePath), extension);
             }
-            catch (Exception ex)
-            {
-                _globalToastProvider.Show("Error", ex.Message, MessageSeverity.Error);
-            }
+        }
+        catch (Exception ex)
+        {
+            _globalToastProvider.Show("Error", ex.Message, MessageSeverity.Error);
+        }
     }
 
     protected override void BindGeneratedControls()

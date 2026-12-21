@@ -72,6 +72,7 @@ public class GsmtcService : GsmtcServiceBase,
     protected override void OnMediaPropertiesRefreshing(MediaSourceProviderInfo? providerInfo)
     {
         // 总是先停止 _memoryReader
+        _memoryReader.OnProgressChanged -= UniversalMemoryReader_OnProgressChanged;
         _memoryReader.Stop();
 
         // 注册
@@ -175,6 +176,7 @@ public class GsmtcService : GsmtcServiceBase,
             {
                 _appUIThreadProvider.Execute(() =>
                 {
+                    if (IsScrobbled || !CurrentIsPlaying || !CanRecordPlayback) return;
                     ScrobbledDuration += TimeSpan.FromSeconds(1);
                     if (ScrobbledDuration >= TargetScrobbledDuration)
                     {

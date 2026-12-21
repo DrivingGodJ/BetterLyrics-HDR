@@ -92,8 +92,44 @@ public sealed partial class NowPlayingPage
         container.Visibility = Visibility.Visible;
     }
 
+    private void SongInfoText_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (UsesStandardLayout) UpdateSongInfoBackdrop();
+    }
+
+    private void UpdateSongInfoBackdrop()
+    {
+        var layout = _standardLayout;
+        if (layout.SongInfoWidth <= 0 || (TitleTextBlock.Inlines.Count == 0 && ArtistsTextBlock.Inlines.Count == 0) ||
+            TitleTextBlock.Foreground is not SolidColorBrush foreground || foreground.Color.A == 0)
+        {
+            SongInfoBackdrop.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        // The gradient extends past both text rows, but never across the lyrics column.
+        var rows = SongTitleContainer.Height + SongArtistContainer.Height;
+        var textWidth = Math.Max(TitleTextBlock.ActualWidth, ArtistsTextBlock.ActualWidth);
+        var contentWidth = textWidth > 0 ? Math.Min(layout.SongInfoWidth, textWidth) : layout.SongInfoWidth;
+        var padding = Math.Min(layout.SongInfoBottom, rows * 0.64);
+        SongInfoBackdrop.Width = Math.Min(layout.LyricsLeft,
+            (layout.SongInfoLeft + contentWidth) * 1.45 + layout.TitleFontSize);
+        SongInfoBackdrop.Height = rows + padding * 2;
+        SongInfoBackdrop.Margin = new Thickness(0, 0, 0, layout.SongInfoBottom - padding);
+
+        var shade = IsLightText(foreground.Color) ? (byte)0 : (byte)255;
+        SongInfoContrast.Color = Color.FromArgb(136, shade, shade, shade);
+        SongInfoFeather.Color = Color.FromArgb(0, shade, shade, shade);
+        SongInfoBackdrop.Visibility = Visibility.Visible;
+    }
+
+    private static bool IsLightText(Color color) =>
+        color.R * 0.2126 + color.G * 0.7152 + color.B * 0.0722 >= 140;
+
     private void UpdateSongInfoShadows()
     {
+        ArtistsTextBlock.Opacity = 0.88;
+        UpdateSongInfoBackdrop();
         UpdateTextShadow(TitleTextBlock, TitleShadowHost, ref _titleShadow);
         UpdateTextShadow(ArtistsTextBlock, ArtistShadowHost, ref _artistShadow);
     }
@@ -116,12 +152,11 @@ public sealed partial class NowPlayingPage
             ElementCompositionPreview.SetElementChildVisual(host, visual);
         }
 
-        Color color = foreground.Color;
-        var lightText = color.R * 0.2126 + color.G * 0.7152 + color.B * 0.0722 >= 140;
+        var lightText = IsLightText(foreground.Color);
         shadow.Color = lightText ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
-        shadow.Opacity = lightText ? 0.88f : 0.72f;
+        shadow.Opacity = lightText ? 0.96f : 0.86f;
         shadow.Offset = new Vector3(0, lightText ? 2 : 0, 0);
-        shadow.BlurRadius = (float)Math.Clamp(text.FontSize * 0.24, 3, 10);
+        shadow.BlurRadius = (float)Math.Clamp(text.FontSize * 0.34, 4, 15);
     }
 
     private void ClearSongInfoShadows()

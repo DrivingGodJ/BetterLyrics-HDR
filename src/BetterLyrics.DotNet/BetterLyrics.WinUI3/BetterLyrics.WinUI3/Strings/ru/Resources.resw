@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>Не найден монитор, соответствующий данному режиму</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Переключатели и порядок источников обложек текущего источника воспроизведения заменят настройки всех остальных источников воспроизведения. Это действие нельзя отменить.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Синхронизировать со всеми источниками воспроизведения?</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Применить переключатели и порядок источников обложек текущего источника воспроизведения ко всем остальным источникам воспроизведения</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Синхронизировать со всеми источниками воспроизведения</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Синхронизировать</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Настройки, стратегия поиска, минимальный порог совпадения и порядок источников текстов текущего источника воспроизведения заменят настройки всех остальных источников воспроизведения. Это действие нельзя отменить.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Синхронизировать со всеми источниками воспроизведения?</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Применить настройки и порядок источников текстов текущего источника воспроизведения ко всем остальным источникам воспроизведения</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Синхронизировать со всеми источниками воспроизведения</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Синхронизировать</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>Мягкое свечение HDR</value></data>
 </root>

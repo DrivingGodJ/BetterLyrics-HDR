@@ -827,6 +827,7 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
     private void Canvas_CreateResources(CanvasAnimatedControl sender, CanvasCreateResourcesEventArgs args)
     {
         _hdrPresenter?.Reset();
+        _lyricsRenderer.ReleaseBloom();
 
         _uiQueue.TryEnqueue(() => _ = ReloadCoverBackgroundResourcesAsync(force: true));
 
@@ -1097,6 +1098,7 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
             );
 
         if (_renderLyricsOpacity == 1) _lyricsRenderer.Draw(sender, ds, hdrHighlightGain);
+        else _lyricsRenderer.ReleaseBloom();
     }
 
     private void DrawCoreWithEdgeFeatheringHandled(ICanvasAnimatedControl sender, CanvasDrawingSession ds,
@@ -1187,6 +1189,9 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
                 }
 
                 EnsureRenderLyricsLinesPreservedAnimation(renderLines);
+
+                var palette = _lyricsWindowStatus.WindowPalette;
+                foreach (var line in renderLines) line.InitializeColorTransitions(palette);
 
                 // 间隙始终按完整歌词（含空行标记）计算，且不预先过滤时长
                 _gapInputs = sourceLines
@@ -1869,6 +1874,7 @@ public sealed partial class NowPlayingCanvas : BaseUserControl,
         if (_lyricsWindowStatus == null) return;
 
         var palette = _lyricsWindowStatus.WindowPalette;
+
         _immersiveBgColorTransition.Start(palette.UnderlayColor);
         _accentColor1Transition.Start(palette.AccentColor1);
         _accentColor2Transition.Start(palette.AccentColor2);

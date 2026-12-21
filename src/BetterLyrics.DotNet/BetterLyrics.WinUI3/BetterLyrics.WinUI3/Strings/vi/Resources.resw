@@ -2922,4 +2922,15 @@
   <data name="DemoWindowGridMonitorDisconnected.Text" xml:space="preserve">
     <value>Không tìm thấy màn hình nào phù hợp với chế độ này</value>
   </data>
+  <data name="AlbumArtSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Công tắc và thứ tự nguồn ảnh bìa album của nguồn phát hiện tại sẽ ghi đè lên của tất cả nguồn phát khác. Không thể hoàn tác thao tác này.</value></data>
+  <data name="AlbumArtSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Đồng bộ với tất cả nguồn phát?</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Áp dụng công tắc và thứ tự nguồn ảnh bìa album của nguồn phát hiện tại cho tất cả nguồn phát khác</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Đồng bộ với tất cả nguồn phát</value></data>
+  <data name="AlbumArtSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Đồng bộ</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmDescription" xml:space="preserve"><value>Cài đặt, chiến lược tìm kiếm, ngưỡng khớp tối thiểu và thứ tự nguồn lời bài hát của nguồn phát hiện tại sẽ ghi đè lên của tất cả nguồn phát khác. Không thể hoàn tác thao tác này.</value></data>
+  <data name="LyricsSearchProvidersSyncConfirmTitle" xml:space="preserve"><value>Đồng bộ với tất cả nguồn phát?</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Description" xml:space="preserve"><value>Áp dụng cài đặt và thứ tự nguồn lời bài hát của nguồn phát hiện tại cho tất cả nguồn phát khác</value></data>
+  <data name="LyricsSearchProvidersSyncToAll.Header" xml:space="preserve"><value>Đồng bộ với tất cả nguồn phát</value></data>
+  <data name="LyricsSearchProvidersSyncToAllButton.Content" xml:space="preserve"><value>Đồng bộ</value></data>
+  <data name="SettingsPageLyricsHdrBloom.Header" xml:space="preserve"><value>Quầng sáng HDR dịu</value></data>
 </root>

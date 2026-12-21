@@ -51,14 +51,17 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
     protected IMediaSessionProvider? _currentDesiredSession;
     private byte[]? _lxMusicAlbumArtBytes;
 
-    private double _lxMusicPositionSeconds;
     private EventSourceReader? _lxMusicSse;
     private byte[]? _smtcAlbumArtBuffer;
 
     /// <summary>
     /// 上一次成功应用到 UI 的 SMTC 媒体信息快照；系统息屏/挂起恢复后用于判断歌曲是否已经变化。
     /// </summary>
-    private (string? Title, string? Artist, string? Album, string? TrackId)? _appliedMediaPropsSnapshot;
+    private MediaSnapshot? _appliedMediaPropsSnapshot;
+    private readonly PlaybackPositionTracker _positionTracker = new();
+    private (MediaSnapshot Snapshot, IMediaSessionProvider? Session, long Revision)? _pendingMedia;
+
+    protected bool CanRecordPlayback => !_waitingForSongInfo && CurrentSongInfo != SongInfoExtensions.Placeholder;
 
     private bool _isRefreshingAfterDisplayResume;
 
@@ -200,11 +203,13 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
 
             if (!IsLatestMediaProperties(mediaSession, revision)) return;
             var snapshot = GetMediaPropsSnapshot(mediaSession);
-            var isSongChanged = mediaSession.SessionId != previousSessionId || snapshot != _appliedMediaPropsSnapshot;
+            var mediaChanged = _waitingForSongInfo || mediaSession.SessionId != previousSessionId ||
+                _appliedMediaPropsSnapshot is not { } applied || !snapshot.Matches(applied);
 
-            if (isSongChanged)
+            if (mediaChanged)
             {
-                // 息屏期间切歌但 SMTC 事件丢失：走一次完整的切歌流程
+                // Display sleep may suppress a track change or a cover-only update.
+                ApplyTimeline(mediaSession.CurrentTime, mediaSession.EndTime);
                 _logger.LogDebug("Media properties changed while the display was off; refreshing the current song.");
                 await OnAnyMediaPropertyChangedCoreAsync(mediaSession, revision);
             }
@@ -224,41 +229,20 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
         }
     }
 
-    private static (string? Title, string? Artist, string? Album, string? TrackId) GetMediaPropsSnapshot(
-        IMediaSessionProvider mediaSession) =>
-        (mediaSession.Title, mediaSession.Artist, mediaSession.Album, GetTrackId(mediaSession));
+    private static MediaSnapshot GetMediaPropsSnapshot(IMediaSessionProvider? session) =>
+        new(session?.SessionId, session?.Title, session?.Artist, session?.Album, GetTrackId(session),
+            session?.Genres?.FirstOrDefault(x => x.StartsWith(ExtendedGenreFiled.FileName, StringComparison.Ordinal))
+                ?[ExtendedGenreFiled.FileName.Length..], session?.Thumbnail);
 
     private void RefreshCurrentMediaPresentation(IMediaSessionProvider mediaSession)
     {
-        // 同一首歌的封面也可能在息屏期间被更新，此时需要重新检索
-        var thumbnail = mediaSession.Thumbnail;
-        var isThumbnailChanged = thumbnail is { Length: > 0 } && !ReferenceEquals(thumbnail, _smtcAlbumArtBuffer);
-        if (isThumbnailChanged)
-        {
-            _smtcAlbumArtBuffer = thumbnail;
-        }
-
         _appUIThreadProvider.Execute(() =>
         {
             if (!IsCurrentDesiredSession(mediaSession)) return;
 
-            if (CurrentSongInfo != SongInfoExtensions.Placeholder)
-            {
-                CurrentSongInfo.DurationMs = mediaSession.EndTime.TotalMilliseconds;
-                UpdateTargetScrobbledDuration();
-            }
-
-            CurrentPosition = mediaSession.CurrentTime;
-
-            if (isThumbnailChanged)
-            {
-                UpdateAlbumArt();
-            }
-            else
-            {
-                // 图片字节没有变化时属性不会触发变更通知，这里强制通知一次，让 UI 重新加载封面
-                NotifyAlbumArtChanged();
-            }
+            ApplyTimeline(mediaSession.CurrentTime, mediaSession.EndTime);
+            // The display may have missed the last frame even when the cover is unchanged.
+            NotifyAlbumArtChanged();
 
             _logger.LogDebug("Refreshed media presentation after the display was turned on: {Title}.",
                 CurrentSongInfo.Title);
@@ -305,6 +289,7 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
 
     public async Task ChangePositionAsync(double seconds)
     {
+        _positionTracker.Reset();
         await (_currentDesiredSession?.TryChangePlaybackPositionAsync(TimeSpan.FromSeconds(seconds)) ?? Task.CompletedTask);
     }
 
@@ -363,6 +348,10 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
 
     private void MediaSourceProvidersInfo_ItemPropertyChanged(object? sender, ItemPropertyChangedEventArgs e)
     {
+        var sources = _settingsService.AppSettings.MediaSourceProvidersInfo;
+        if (e.CollectionIndex < 0 || e.CollectionIndex >= sources.Count ||
+            sources[e.CollectionIndex].Provider != _currentDesiredSession?.SessionId) return;
+
         switch (e.PropertyName)
         {
             case nameof(MediaSourceProviderInfo.AlbumArtSearchProvidersInfo):
@@ -441,21 +430,30 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
 
     private void OnAnyTimelineChangedCore(IMediaSessionProvider? mediaSession)
     {
-        _appUIThreadProvider.Execute(() =>
+        _appUIThreadProvider.Execute(async () =>
         {
             if (!IsCurrentDesiredSession(mediaSession)) return;
-
-            mediaSession?.TryRefreshTimelinePropsAsync();
-
-            CurrentPosition = mediaSession?.CurrentTime ?? TimeSpan.Zero;
-            CurrentSongInfo.DurationMs = mediaSession?.EndTime.TotalMilliseconds ?? 0;
-            UpdateTargetScrobbledDuration();
-            if (CurrentPosition.TotalSeconds == 0)
-            {
-                IsScrobbled = false;
-                ScrobbledDuration = TimeSpan.Zero;
-            }
+            if (mediaSession != null) await mediaSession.TryRefreshTimelinePropsAsync();
+            if (!IsCurrentDesiredSession(mediaSession)) return;
+            ApplyTimeline(mediaSession?.CurrentTime ?? TimeSpan.Zero, mediaSession?.EndTime ?? TimeSpan.Zero);
         });
+    }
+
+    private void ApplyTimeline(TimeSpan position, TimeSpan duration)
+    {
+        CurrentPosition = position;
+        if (_waitingForSongInfo || CurrentSongInfo == SongInfoExtensions.Placeholder ||
+            CurrentSongInfo.PlayerId != _currentDesiredSession?.SessionId) return;
+        if (duration > TimeSpan.Zero && CurrentSongInfo.DurationMs != duration.TotalMilliseconds)
+        {
+            CurrentSongInfo.DurationMs = duration.TotalMilliseconds;
+            UpdateTargetScrobbledDuration();
+        }
+
+        if (!_positionTracker.Update(position, TimeSpan.FromMilliseconds(CurrentSongInfo.DurationMs))) return;
+        CurrentSongInfo.StartedAt = DateTime.Now.ToBinary();
+        IsScrobbled = false;
+        ScrobbledDuration = TimeSpan.Zero;
     }
 
     private void MediaManager_OnFocusedSessionChanged(IMediaSessionProvider? mediaSession)
@@ -485,11 +483,11 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
             _ => false
         };
 
-        OnPlaybackStateApplied(isPlaying);
-
-        _appUIThreadProvider.Execute(async () =>
+        _appUIThreadProvider.Execute(() =>
         {
+            if (!IsCurrentDesiredSession(mediaSession) || CurrentIsPlaying == isPlaying) return;
             CurrentIsPlaying = isPlaying;
+            OnPlaybackStateApplied(isPlaying);
             OnPresenceUpdateRequested();
         });
     }
@@ -523,8 +521,24 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
         _appUIThreadProvider.Execute(() =>
         {
             if (!IsLatestMediaProperties(mediaSession, revision)) return;
-            _ = _onMediaPropsChangedDebouncer.RunAsync(
-                _ => OnAnyMediaPropertyChangedCoreAsync(mediaSession, revision), 1000);
+            var snapshot = GetMediaPropsSnapshot(mediaSession);
+            if (!_waitingForSongInfo && _appliedMediaPropsSnapshot is { } applied && snapshot.Matches(applied))
+            {
+                _pendingMedia = null;
+                return;
+            }
+
+            // Identical heartbeats reuse the original deadline, even if the session object was rebound.
+            var pending = _pendingMedia;
+            _pendingMedia = (snapshot, mediaSession, revision);
+            if (pending is { } queued && queued.Snapshot.Matches(snapshot)) return;
+
+            _ = _onMediaPropsChangedDebouncer.RunAsync(async _ =>
+            {
+                if (_pendingMedia is not { } latest) return;
+                _pendingMedia = null;
+                await OnAnyMediaPropertyChangedCoreAsync(latest.Session, latest.Revision);
+            }, 1000);
         });
     }
 
@@ -574,27 +588,32 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
             fixedAlbum = fixedAlbum?.Replace(" - EP", "");
         }
 
-        var linkedFileName = mediaSession?.Genres?
-            .FirstOrDefault(x => x.StartsWith(ExtendedGenreFiled.FileName))?
-            .Replace(ExtendedGenreFiled.FileName, "");
+        var snapshot = GetMediaPropsSnapshot(mediaSession);
+        var linkedFileName = snapshot.FileName;
 
         _appUIThreadProvider.Execute(() =>
         {
             if (!IsLatestMediaProperties(mediaSession, revision)) return;
             ObserveLyricsSource(sessionId);
             if (mediaSession != null) ObserveLyricsTrack(mediaSession);
-            _appliedMediaPropsSnapshot = mediaSession == null ? null : GetMediaPropsSnapshot(mediaSession);
+            var applied = _appliedMediaPropsSnapshot;
+            if (!_waitingForSongInfo && applied is { } current && snapshot.Matches(current)) return;
 
             var hasSong = !string.IsNullOrWhiteSpace(fixedTitle) || !string.IsNullOrWhiteSpace(fixedArtist) ||
                           !string.IsNullOrWhiteSpace(fixedAlbum);
             var songChanged = _waitingForSongInfo || (hasSong && CurrentSongInfo == SongInfoExtensions.Placeholder);
             if (!hasSong && !songChanged && mediaSession != null) return;
+            _appliedMediaPropsSnapshot = snapshot;
 
             if (songChanged && currentMediaSourceProviderInfo?.ResetPositionOffsetOnSongChanged == true)
                 currentMediaSourceProviderInfo.PositionOffset = 0;
 
-            HandleLXMusicIfDetected(sessionId);
-            OnMediaPropertiesRefreshing(currentMediaSourceProviderInfo);
+            if (applied == null || applied.Value.SessionId != sessionId ||
+                !ReferenceEquals(CurrentMediaSourceProviderInfo, currentMediaSourceProviderInfo))
+            {
+                HandleLXMusicIfDetected(sessionId);
+                OnMediaPropertiesRefreshing(currentMediaSourceProviderInfo);
+            }
             _smtcAlbumArtBuffer = PlayerIdHelper.IsLXMusic(sessionId) && _lxMusicAlbumArtBytes != null
                 ? _lxMusicAlbumArtBytes
                 : mediaSession?.Thumbnail;
@@ -630,7 +649,8 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
                 previous.Album = fixedAlbum ?? previous.Album;
                 previous.SongId = songId ?? previous.SongId;
                 previous.LinkedFileName = linkedFileName ?? previous.LinkedFileName;
-                previous.DurationMs = mediaSession?.EndTime.TotalMilliseconds ?? previous.DurationMs;
+                if (mediaSession != null && mediaSession.EndTime > TimeSpan.Zero)
+                    previous.DurationMs = mediaSession.EndTime.TotalMilliseconds;
                 if (metadataChanged) SendMessage(new CurrentSongInfoChangedMessage(previous, isMetadataOnly: true));
             }
 
@@ -638,6 +658,9 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
             CurrentMediaSourceProviderInfo = currentMediaSourceProviderInfo;
             if (songChanged)
             {
+                _positionTracker.Reset();
+                CurrentPosition = mediaSession?.CurrentTime ?? TimeSpan.Zero;
+                _positionTracker.Update(CurrentPosition, mediaSession?.EndTime ?? TimeSpan.Zero);
                 IsScrobbled = false;
                 ScrobbledDuration = TimeSpan.Zero;
                 UpdateCurrentMediaSourceProviderInfoPositionOffset();
@@ -648,7 +671,8 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
             _waitingForSongInfo = false;
             if (songChanged || (metadataChanged && CurrentLyricsData == LyricsDataExtensions.NotFoundPlaceholder))
                 UpdateLyrics();
-            UpdateAlbumArt();
+            if (songChanged || metadataChanged || applied == null || !snapshot.HasSameCover(applied.Value))
+                UpdateAlbumArt();
 
             _logger.LogInformation("MediaManager_OnAnyMediaPropertyChanged {SongInfo}", CurrentSongInfo);
         });
@@ -794,17 +818,14 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
                 {
                     if (e.Event == "progress")
                     {
-                        _lxMusicPositionSeconds = data.GetDouble();
+                        if (IsMediaSourceTimelineSyncEnabled(CurrentSongInfo.PlayerId))
+                            ApplyTimeline(TimeSpan.FromSeconds(data.GetDouble()), TimeSpan.Zero);
                     }
                     else if (e.Event == "duration")
                     {
                         CurrentSongInfo.DurationMs = data.GetDouble() * 1000;
+                        UpdateTargetScrobbledDuration();
                         OnPresenceUpdateRequested();
-                    }
-
-                    if (IsMediaSourceTimelineSyncEnabled(CurrentSongInfo.PlayerId))
-                    {
-                        CurrentPosition = TimeSpan.FromSeconds(_lxMusicPositionSeconds);
                     }
                 }
                 else if (data.ValueKind == JsonValueKind.String)
@@ -814,8 +835,11 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
                         var picUrl = data.GetString();
                         if (picUrl != null)
                         {
-                            //_logger.LogInformation("LX Music Album Art URL: {url}", picUrl);
-                            _lxMusicAlbumArtBytes = await ImageHelper.GetImageByteArrayFromUrlAsync(picUrl);
+                            var song = CurrentSongInfo;
+                            var bytes = await ImageHelper.GetImageByteArrayFromUrlAsync(picUrl);
+                            if (_waitingForSongInfo || !ReferenceEquals(CurrentSongInfo, song) ||
+                                bytes.AsSpan().SequenceEqual(_lxMusicAlbumArtBytes)) return;
+                            _lxMusicAlbumArtBytes = bytes;
                             if (_lxMusicAlbumArtBytes != null)
                             {
                                 _smtcAlbumArtBuffer = _lxMusicAlbumArtBytes;
@@ -837,21 +861,12 @@ public abstract partial class GsmtcServiceBase : ObservableObject, IGsmtcService
     {
         _appUIThreadProvider.Execute(() =>
         {
-            if (total > 0)
+            if (IsMediaSourceTimelineSyncEnabled(CurrentSongInfo.PlayerId))
+                ApplyTimeline(TimeSpan.FromSeconds(time), TimeSpan.FromSeconds(total));
+            else if (total > 0 && CurrentSongInfo != SongInfoExtensions.Placeholder)
             {
                 CurrentSongInfo.DurationMs = total * 1000;
                 UpdateTargetScrobbledDuration();
-            }
-
-            if (IsMediaSourceTimelineSyncEnabled(CurrentSongInfo.PlayerId))
-            {
-                CurrentPosition = TimeSpan.FromSeconds(time);
-            }
-
-            if (CurrentPosition.TotalSeconds == 0)
-            {
-                IsScrobbled = false;
-                ScrobbledDuration = TimeSpan.Zero;
             }
         });
     }
