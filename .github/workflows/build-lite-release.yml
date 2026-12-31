@@ -1,4 +1,4 @@
-name: Build BetterLyrics Lite Portable Release
+name: Build BetterLyrics Lite Installer Release
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ on:
         default: '1.0.14.0'
 
 jobs:
-  build-lite-portable:
+  build-lite-installer:
     runs-on: windows-latest
 
     env:
@@ -52,7 +52,24 @@ jobs:
             -p:GenerateAppxPackageOnBuild=false -p:AppxPackageSigningEnabled=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Package unsigned portable ZIP
+      - name: Ensure Inno Setup 6 is installed
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc) {
+            $iscc = @(
+              'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+              'C:\Program Files\Inno Setup 6\ISCC.exe'
+            ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            Write-Host 'Installing Inno Setup 6 via Chocolatey...'
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            Write-Host "Found ISCC at: $iscc"
+          }
+
+      - name: Package unsigned Windows installer
         run: |
           $version = "${{ inputs.version }}"
           if ([string]::IsNullOrWhiteSpace($version)) {
@@ -67,9 +84,9 @@ jobs:
             -Version $version `
             -Architecture x64
 
-      - name: Upload portable release artifact
+      - name: Upload installer release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BetterLyrics-Lite-Portable
+          name: BetterLyrics-Lite-Installer
           path: release-out/*
           if-no-files-found: error

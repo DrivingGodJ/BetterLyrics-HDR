@@ -3,11 +3,11 @@ param(
     [Parameter(Mandatory)][string]$StagingDirectory,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$Version = '',
-    [ValidateSet('x64', 'x86', 'arm64')][string]$Architecture = 'x64'
+    [ValidateSet('x64', 'x86', 'arm64')][string]$Architecture = 'x64',
+    [string]$InnoSetupCompiler = ''
 )
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $build = (Resolve-Path -LiteralPath $BuildOutput).Path
 
@@ -18,6 +18,23 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     if ([string]::IsNullOrWhiteSpace($Version)) {
         throw 'Could not determine version from BetterLyrics.WinUI3.csproj. Pass -Version explicitly.'
     }
+}
+
+$iscc = $InnoSetupCompiler
+if ([string]::IsNullOrWhiteSpace($iscc)) {
+    $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+    if ($cmd) {
+        $iscc = $cmd.Source
+    } else {
+        $candidates = @(
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+            'C:\Program Files\Inno Setup 6\ISCC.exe'
+        )
+        $iscc = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    }
+}
+if ([string]::IsNullOrWhiteSpace($iscc) -or -not (Test-Path -LiteralPath $iscc)) {
+    throw 'Inno Setup 6 compiler (ISCC.exe) was not found. Install Inno Setup 6 or pass -InnoSetupCompiler.'
 }
 
 if (Test-Path -LiteralPath $StagingDirectory) { throw 'Choose a new staging directory.' }
@@ -36,7 +53,8 @@ if (Test-Path -LiteralPath $appPri) {
     Copy-Item -LiteralPath $appPri -Destination (Join-Path $appStaging 'resources.pri') -Force
 }
 
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE') -Destination $appStaging -Force
+$licensePath = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE')).Path
+Copy-Item -LiteralPath $licensePath -Destination $appStaging -Force
 
 $requiredFiles = @(
     'BetterLyrics.WinUI3.exe',
@@ -55,19 +73,30 @@ foreach ($relativePath in $requiredFiles) {
     }
 }
 
-$zipName = 'BetterLyrics-Lite-{0}-{1}-portable.zip' -f $Version, $Architecture
-$zipPath = Join-Path $output $zipName
-if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+$issPath = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'BetterLyricsLite.iss')).Path
+$iconPath = (Resolve-Path -LiteralPath (Join-Path $appStaging 'Logo.ico')).Path
+$outputBase = 'BetterLyrics-Lite-{0}-{1}-Setup' -f $Version, $Architecture
 
-[System.IO.Compression.ZipFile]::CreateFromDirectory(
-    $appStaging,
-    $zipPath,
-    [System.IO.Compression.CompressionLevel]::Optimal,
-    $true)
+Write-Host "Using ISCC: $iscc"
+& $iscc `
+    "/DAppVersion=$Version" `
+    "/DSourceDir=$appStaging" `
+    "/DOutputDir=$output" `
+    "/DOutputBaseFilename=$outputBase" `
+    "/DLicenseFile=$licensePath" `
+    "/DIconFile=$iconPath" `
+    $issPath
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE." }
 
-$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+$setupName = "$outputBase.exe"
+$setupPath = Join-Path $output $setupName
+if (-not (Test-Path -LiteralPath $setupPath)) {
+    throw "Expected installer was not created: $setupPath"
+}
+
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setupPath).Hash.ToLowerInvariant()
 $sumsPath = Join-Path $output 'SHA256SUMS.txt'
-[System.IO.File]::WriteAllText($sumsPath, "$hash  $zipName`n", [System.Text.UTF8Encoding]::new($false))
+[System.IO.File]::WriteAllText($sumsPath, "$hash  $setupName`n", [System.Text.UTF8Encoding]::new($false))
 
-Write-Host "Packaged: $zipPath"
+Write-Host "Packaged: $setupPath"
 Write-Host "SHA256:   $hash"
