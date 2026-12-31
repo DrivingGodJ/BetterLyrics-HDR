@@ -29,6 +29,7 @@ New-Item -ItemType Directory -Path $appStaging -Force | Out-Null
 
 & robocopy.exe $build $appStaging /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XF '*.pdb' '*.lib' '*.exp' 'AppxManifest.xml'
 if ($LASTEXITCODE -ge 8) { throw "Could not stage the build. Robocopy exit code $LASTEXITCODE." }
+$global:LASTEXITCODE = 0
 
 $appPri = Join-Path $appStaging 'BetterLyrics.WinUI3.pri'
 if (Test-Path -LiteralPath $appPri) {
