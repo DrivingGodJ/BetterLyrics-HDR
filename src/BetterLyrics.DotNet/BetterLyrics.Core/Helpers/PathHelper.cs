@@ -5,9 +5,18 @@ namespace BetterLyrics.Core.Helpers;
 
 public static class PathHelper
 {
+    public static string UnpackagedBaseFolderPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "BetterLyricsLite");
+
 #if WINDOWS
-    public static string LocalFolderPath => Windows.Storage.ApplicationData.Current.LocalFolder.Path;
-    public static string CacheFolderPath => Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path;
+    public static string LocalFolderPath => PackageIdentityHelper.IsPackaged
+        ? Windows.Storage.ApplicationData.Current.LocalFolder.Path
+        : Path.Combine(UnpackagedBaseFolderPath, "LocalState");
+
+    public static string CacheFolderPath => PackageIdentityHelper.IsPackaged
+        ? Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path
+        : Path.Combine(UnpackagedBaseFolderPath, "LocalCache");
 #else
     private static string BaseDataFolderPath
     {
@@ -83,6 +92,16 @@ public static class PathHelper
 
     public static void EnsureDirectories()
     {
+#if WINDOWS
+        if (!PackageIdentityHelper.IsPackaged)
+        {
+            MigrateLegacyMsixDataIfNeeded(
+                LocalFolderPath,
+                CacheFolderPath,
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages"));
+        }
+#endif
+
         Directory.CreateDirectory(SettingsDirectory);
         Directory.CreateDirectory(LogDirectory);
         Directory.CreateDirectory(LyricsCacheDirectory);
@@ -95,5 +114,80 @@ public static class PathHelper
 
         Directory.CreateDirectory(PluginsDirectory);
         Directory.CreateDirectory(PendingPluginsDirectory);
+    }
+
+    public static bool MigrateLegacyMsixDataIfNeeded(
+        string targetLocalFolder,
+        string targetCacheFolder,
+        string packagesRootFolder)
+    {
+        var targetSettingsPath = Path.Combine(targetLocalFolder, "settings", "settings.json");
+        if (File.Exists(targetSettingsPath)) return false;
+        if (!Directory.Exists(packagesRootFolder)) return false;
+
+        string[] candidates;
+        try
+        {
+            candidates = Directory.GetDirectories(packagesRootFolder, "DrivingGodJ.BetterLyricsLite_*");
+        }
+        catch
+        {
+            return false;
+        }
+
+        var sourcePackage = candidates
+            .Select(dir => new
+            {
+                Directory = dir,
+                SettingsPath = Path.Combine(dir, "LocalState", "settings", "settings.json")
+            })
+            .Where(x => File.Exists(x.SettingsPath))
+            .OrderByDescending(x => File.GetLastWriteTimeUtc(x.SettingsPath))
+            .ThenByDescending(x => string.Equals(
+                Path.GetFileName(x.Directory),
+                "DrivingGodJ.BetterLyricsLite_d53kky4kpw8j0",
+                StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault();
+
+        if (sourcePackage is null) return false;
+
+        var legacyLocalState = Path.Combine(sourcePackage.Directory, "LocalState");
+        CopyDirectoryRecursive(legacyLocalState, targetLocalFolder);
+
+        var legacyLyricsCache = Path.Combine(sourcePackage.Directory, "LocalCache", "lyrics");
+        CopyDirectoryRecursive(legacyLyricsCache, Path.Combine(targetCacheFolder, "lyrics"));
+
+        var legacyAlbumArtCache = Path.Combine(sourcePackage.Directory, "LocalCache", "album-art");
+        CopyDirectoryRecursive(legacyAlbumArtCache, Path.Combine(targetCacheFolder, "album-art"));
+
+        return true;
+    }
+
+    private static void CopyDirectoryRecursive(string sourceDir, string targetDir)
+    {
+        if (!Directory.Exists(sourceDir)) return;
+
+        Directory.CreateDirectory(targetDir);
+
+        foreach (var filePath in Directory.GetFiles(sourceDir))
+        {
+            var destPath = Path.Combine(targetDir, Path.GetFileName(filePath));
+            if (File.Exists(destPath)) continue;
+
+            try
+            {
+                File.Copy(filePath, destPath, overwrite: false);
+            }
+            catch
+            {
+                // Skip locked or inaccessible files so startup migration never fails.
+            }
+        }
+
+        foreach (var subDir in Directory.GetDirectories(sourceDir))
+        {
+            var destSubDir = Path.Combine(targetDir, Path.GetFileName(subDir));
+            CopyDirectoryRecursive(subDir, destSubDir);
+        }
     }
 }

@@ -1,3 +1,4 @@
+using BetterLyrics.Core.Models.Domain;
 using BetterLyrics.Core.Models.Settings;
 
 namespace BetterLyrics.Core.Interfaces.Services;
@@ -19,4 +20,16 @@ public interface IMonitorBindingService
     /// resolved against the current topology.
     /// </summary>
     bool Normalize(LyricsWindowStatus status);
+
+    /// <summary>
+    /// Explicitly binds a lyrics window status to the specified monitor and ensures its saved
+    /// bounds fit inside that monitor's rectangle.
+    /// </summary>
+    void BindToMonitor(LyricsWindowStatus status, MonitorInfo monitor);
+
+    /// <summary>
+    /// Ensures a lyrics window status points to a connected monitor when the user explicitly
+    /// opens it. Disconnected non-wallpaper bindings fall back to the active primary monitor.
+    /// </summary>
+    bool EnsureConnectedForUserOpen(LyricsWindowStatus status);
 }

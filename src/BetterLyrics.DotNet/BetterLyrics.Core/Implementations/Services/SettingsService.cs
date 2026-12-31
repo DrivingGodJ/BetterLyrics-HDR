@@ -205,6 +205,9 @@ public class SettingsService : ISettingsService
             window.IsWallpaper = false;
             window.IsWorkArea = false;
             window.WallpaperEngineBindingPath = "";
+            window.MonitorDeviceName ??= string.Empty;
+            window.MonitorDevicePath ??= string.Empty;
+            window.MonitorEdid = window.MonitorEdid?.Trim() ?? string.Empty;
 
             window.NowPlayingBarBackgroundStyle = preset.NowPlayingBarBackgroundStyle;
 

@@ -120,22 +120,25 @@ public partial class MonitorProvider : IMonitorProvider, IDisposable
 
         if (!string.IsNullOrWhiteSpace(devicePath))
         {
+            var normalizedPath = devicePath.Trim();
             var byPath = monitors.FirstOrDefault(m =>
-                string.Equals(m.DevicePath, devicePath, StringComparison.OrdinalIgnoreCase));
+                string.Equals(m.DevicePath?.Trim(), normalizedPath, StringComparison.OrdinalIgnoreCase));
             if (byPath is not null) return byPath;
         }
 
         if (!string.IsNullOrWhiteSpace(edidId))
         {
+            var normalizedEdid = edidId.Trim();
             var byEdid = monitors.FirstOrDefault(m =>
-                string.Equals(m.EdidId, edidId, StringComparison.OrdinalIgnoreCase));
+                string.Equals(m.EdidId?.Trim(), normalizedEdid, StringComparison.OrdinalIgnoreCase));
             if (byEdid is not null) return byEdid;
         }
 
         if (!string.IsNullOrWhiteSpace(legacyDeviceName))
         {
+            var normalizedName = legacyDeviceName.Trim();
             var byName = monitors.FirstOrDefault(m =>
-                string.Equals(m.GdiDeviceName, legacyDeviceName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(m.GdiDeviceName?.Trim(), normalizedName, StringComparison.OrdinalIgnoreCase));
             if (byName is not null) return byName;
         }
 

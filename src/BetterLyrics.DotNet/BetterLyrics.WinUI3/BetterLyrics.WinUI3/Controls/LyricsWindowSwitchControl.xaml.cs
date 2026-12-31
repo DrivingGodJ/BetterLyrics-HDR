@@ -89,6 +89,8 @@ public sealed partial class LyricsWindowSwitchControl : BaseUserControl
             await HideAsync();
 
             var settingsService = Ioc.Default.GetRequiredService<BetterLyrics.Core.Interfaces.Services.ISettingsService>();
+            Ioc.Default.GetRequiredService<BetterLyrics.Core.Interfaces.Services.IMonitorBindingService>()
+                .EnsureConnectedForUserOpen(status);
 
             if (settingsService.AppSettings.GeneralSettings.MultiNowPlayingWindowMode)
             {

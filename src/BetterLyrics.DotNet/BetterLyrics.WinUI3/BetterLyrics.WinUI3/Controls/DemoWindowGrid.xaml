@@ -65,6 +65,41 @@
                 Glyph="&#xE72E;" />
         </Grid>
 
+        <!--  警告消息: 如果显示器未找到  -->
+        <Grid
+            x:Name="DisconnectedWarningGrid"
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            CornerRadius="4"
+            IsHitTestVisible="False"
+            Opacity="0.85"
+            Visibility="Collapsed">
+            <Grid VerticalAlignment="Center" Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}">
+                <Grid
+                    Padding="4,8"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon
+                        Grid.Column="0"
+                        FontFamily="{StaticResource SegoeFluentIcons}"
+                        FontSize="16"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        Glyph="&#xE7BA;" />
+                    <TextBlock
+                        x:Uid="DemoWindowGridMonitorDisconnected"
+                        Grid.Column="1"
+                        HorizontalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        TextWrapping="Wrap" />
+                </Grid>
+            </Grid>
+        </Grid>
+
         <!--  命令区域  -->
         <Grid
             Padding="6"
@@ -151,41 +186,8 @@
             BorderBrush="{ThemeResource AccentAAFillColorDefaultBrush}"
             BorderThickness="2"
             CornerRadius="4"
+            IsHitTestVisible="False"
             Visibility="{x:Bind LyricsWindowStatus.WindowState, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=1}" />
-
-        <!--  警告消息: 如果显示器未找到  -->
-        <Grid
-            x:Name="DisconnectedWarningGrid"
-            Background="{ThemeResource LayerFillColorDefaultBrush}"
-            CornerRadius="4"
-            Opacity="0.8"
-            Visibility="Collapsed">
-            <Grid VerticalAlignment="Center" Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}">
-                <Grid
-                    Padding="4,8"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <FontIcon
-                        Grid.Column="0"
-                        FontFamily="{StaticResource SegoeFluentIcons}"
-                        FontSize="16"
-                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                        Glyph="&#xE7BA;" />
-                    <TextBlock
-                        x:Uid="DemoWindowGridMonitorDisconnected"
-                        Grid.Column="1"
-                        HorizontalAlignment="Center"
-                        FontSize="12"
-                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                        TextWrapping="Wrap" />
-                </Grid>
-            </Grid>
-        </Grid>
     </Grid>
 
 </UserControl>

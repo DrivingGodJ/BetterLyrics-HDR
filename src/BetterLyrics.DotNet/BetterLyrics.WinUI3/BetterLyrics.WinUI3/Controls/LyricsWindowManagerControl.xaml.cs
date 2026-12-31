@@ -1,7 +1,9 @@
+using BetterLyrics.Core.Helpers;
 using BetterLyrics.Core.Interfaces.Providers;
 using BetterLyrics.Core.Interfaces.Services;
 using BetterLyrics.Core.Models.Settings;
 using BetterLyrics.Core.ViewModels;
+using BetterLyrics.WinUI3.Helpers;
 using BetterLyrics.WinUI3.Views;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -71,16 +73,28 @@ public sealed partial class LyricsWindowManagerControl : BaseUserControl
 
         try
         {
-            var task = await StartupTask.GetAsync(BetterLyrics.Core.Constants.App.AutoStartupTaskId);
-            var state = task.State;
-            wasEnabled = state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
-
-            if (enable is true && state == StartupTaskState.Disabled)
-                state = await task.RequestEnableAsync();
-            else if (enable is false && state == StartupTaskState.Enabled)
+            StartupTaskState state;
+            if (PackageIdentityHelper.IsPackaged)
             {
-                task.Disable();
+                var task = await StartupTask.GetAsync(BetterLyrics.Core.Constants.App.AutoStartupTaskId);
                 state = task.State;
+                wasEnabled = state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+
+                if (enable is true && state == StartupTaskState.Disabled)
+                    state = await task.RequestEnableAsync();
+                else if (enable is false && state == StartupTaskState.Enabled)
+                {
+                    task.Disable();
+                    state = task.State;
+                }
+            }
+            else
+            {
+                state = UnpackagedStartupHelper.GetState();
+                wasEnabled = state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+
+                if (enable.HasValue)
+                    state = UnpackagedStartupHelper.SetEnabled(enable.Value);
             }
 
             SilentStartupToggle.IsOn = state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;

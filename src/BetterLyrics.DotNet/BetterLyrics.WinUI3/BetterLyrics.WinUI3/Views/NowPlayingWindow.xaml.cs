@@ -70,6 +70,7 @@ public sealed partial class NowPlayingWindow : BaseWindow,
     private AppColor _backdropAccentColor = Colors.Transparent;
     private OverlayInputHelper? _overlayInputHelper;
     private TaskbarHook? _taskbarHook;
+    private AppRect _pinnedTaskbarMonitorRect = AppRect.Empty;
     private DispatcherQueueTimer? _startupInputShieldTimer;
     private bool _startupInputShield;
     private bool _taskbarPositionReady;
@@ -443,6 +444,7 @@ public sealed partial class NowPlayingWindow : BaseWindow,
             {
                 _taskbarHook?.Dispose();
                 _taskbarHook = null;
+                _pinnedTaskbarMonitorRect = AppRect.Empty;
             }
         }
     }
@@ -453,6 +455,7 @@ public sealed partial class NowPlayingWindow : BaseWindow,
         _taskbarHook?.Dispose();
         _taskbarHook = null;
 
+        _pinnedTaskbarMonitorRect = LyricsWindowStatus.MonitorBounds;
         _taskbarHook = new TaskbarHook(this, LyricsWindowStatus.TaskbarPlacement, LyricsWindowStatus.MonitorBounds);
     }
 
@@ -578,6 +581,28 @@ public sealed partial class NowPlayingWindow : BaseWindow,
 
             _windowManagerProvider.UpdateAppBar(this);
             LyricsWindowStatus.IsLocked = true;
+        }
+        else if (LyricsWindowStatus.IsPinToTaskbar && LyricsWindowStatus.IsLocked)
+        {
+            var target = _monitorProvider.ResolveMonitor(
+                LyricsWindowStatus.MonitorDevicePath,
+                LyricsWindowStatus.MonitorEdid,
+                LyricsWindowStatus.MonitorDeviceName);
+
+            if (target is not null && !string.IsNullOrEmpty(target.GdiDeviceName))
+            {
+                LyricsWindowStatus.MonitorBounds =
+                    _monitorProvider.GetMonitorRectFromDeviceName(target.GdiDeviceName);
+            }
+
+            if (_pinnedTaskbarMonitorRect != LyricsWindowStatus.MonitorBounds)
+            {
+                PinToTaskbar();
+            }
+        }
+        else
+        {
+            MoveToTargetMonitorIfNeeded();
         }
     }
 

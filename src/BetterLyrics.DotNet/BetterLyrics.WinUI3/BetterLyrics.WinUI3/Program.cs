@@ -11,6 +11,7 @@ using BetterLyrics.Core.Interfaces.Providers;
 using BetterLyrics.Core.Interfaces.Services;
 using BetterLyrics.Core.Models;
 using BetterLyrics.Core.ViewModels;
+using BetterLyrics.WinUI3.Helpers;
 using BetterLyrics.WinUI3.Logging;
 using BetterLyrics.WinUI3.Providers;
 using BetterLyrics.WinUI3.Services;
@@ -52,7 +53,8 @@ public class Program
     {
         ComWrappersSupport.InitializeComWrappers();
         UiTestSession.Initialize(args);
-        var isRedirect = DecideRedirection();
+        UnpackagedStartupHelper.WaitForPreviousProcessIfRequested(args);
+        var isRedirect = DecideRedirection(args);
 
         if (!isRedirect)
         {
@@ -70,14 +72,27 @@ public class Program
 
                 _logger = Ioc.Default.GetRequiredService<ILogger<Program>>();
 
+                if (!PackageIdentityHelper.IsPackaged)
+                {
+                    try
+                    {
+                        UnpackagedStartupHelper.EnsureProtocolRegistered();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Failed to register the {Scheme} protocol handler.",
+                            UnpackagedStartupHelper.ProtocolScheme);
+                    }
+                }
+
                 _logger.LogInformation(
-                    "BetterLyrics starting. Version: {Version}; log level: {LogLevel}; process id: {ProcessId}.",
-                    MetadataHelper.AppVersion, AppLogging.MinimumLevel, Environment.ProcessId);
+                    "BetterLyrics starting. Version: {Version}; packaged: {IsPackaged}; log level: {LogLevel}; process id: {ProcessId}.",
+                    MetadataHelper.AppVersion, PackageIdentityHelper.IsPackaged, AppLogging.MinimumLevel, Environment.ProcessId);
 
                 var activationArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
                 _ = new App(() =>
                 {
-                    HandleActivation(activationArgs, true);
+                    HandleActivation(activationArgs, args, init: true);
                     ActivationDispatcher.TrySetResult(dispatcher);
                 });
             });
@@ -89,7 +104,7 @@ public class Program
         return 0;
     }
 
-    private static bool DecideRedirection()
+    private static bool DecideRedirection(string[] rawArgs)
     {
         var isRedirect = false;
         var args = AppInstance.GetCurrent().GetActivatedEventArgs();
@@ -110,7 +125,9 @@ public class Program
         else
         {
             isRedirect = true;
-            if (kind != ExtendedActivationKind.StartupTask)
+            var isStartup = kind == ExtendedActivationKind.StartupTask ||
+                            UnpackagedStartupHelper.HasStartupArgument(rawArgs);
+            if (!isStartup)
                 RedirectActivationTo(args, keyInstance);
         }
 
@@ -124,7 +141,7 @@ public class Program
         dispatcher.TryEnqueue(() => HandleActivation(args));
     }
 
-    private static void HandleActivation(AppActivationArguments args, bool init = false)
+    private static void HandleActivation(AppActivationArguments args, string[]? rawArgs = null, bool init = false)
     {
         var kind = args.Kind;
         _logger?.LogDebug("Activation received. Kind: {Kind}; initial: {IsInitial}.", kind, init);
@@ -135,72 +152,88 @@ public class Program
             return;
         }
 
+        var launchArgs = args.Data as ILaunchActivatedEventArgs;
+        var protocolUri = UnpackagedStartupHelper.TryExtractProtocolUri(rawArgs)
+                          ?? UnpackagedStartupHelper.TryExtractProtocolUri(launchArgs?.Arguments);
+        if (protocolUri is not null)
+        {
+            HandleProtocolUri(protocolUri);
+            return;
+        }
+
         var windows = Ioc.Default.GetRequiredService<IWindowManagerProvider>();
         var profiles = Ioc.Default.GetRequiredService<ISettingsService>().AppSettings.WindowBoundsRecords;
         var profile = init ? null : windows.GetWindows<NowPlayingWindow>().FirstOrDefault()?.LyricsWindowStatus;
         profile ??= profiles.FirstOrDefault(candidate => candidate.IsDefault) ?? profiles.FirstOrDefault();
         if (profile != null)
         {
-            var isSignIn = kind == ExtendedActivationKind.StartupTask;
+            var isSignIn = kind == ExtendedActivationKind.StartupTask ||
+                           UnpackagedStartupHelper.HasStartupArgument(rawArgs) ||
+                           UnpackagedStartupHelper.HasStartupArgument(launchArgs?.Arguments);
             if (isSignIn)
                 _logger?.LogInformation("Loading default lyrics window at Windows sign-in: {Window}.", profile.Name);
+            Ioc.Default.GetRequiredService<IMonitorBindingService>().EnsureConnectedForUserOpen(profile);
             windows.OpenOrShowWindow<NowPlayingWindow>(profile, activate: !isSignIn);
         }
     }
 
     private static void HandleProtocolActivation(AppActivationArguments args)
     {
-        var windowManagerProvider = Ioc.Default.GetRequiredService<IWindowManagerProvider>();
-
         if (args.Data is IProtocolActivatedEventArgs protocolArgs)
         {
-            _logger?.LogDebug("Protocol activation received: {Uri}.", protocolArgs.Uri);
+            HandleProtocolUri(protocolArgs.Uri);
+        }
+    }
 
-            if (protocolArgs.Uri.Host == "settings")
+    private static void HandleProtocolUri(Uri uri)
+    {
+        var windowManagerProvider = Ioc.Default.GetRequiredService<IWindowManagerProvider>();
+        _logger?.LogDebug("Protocol activation received: {Uri}.", uri);
+
+        if (uri.Host == "settings")
+        {
+            var segments = uri.Segments.Select(s => s.Trim('/')).Where(s => !string.IsNullOrEmpty(s)).ToArray();
+            if (segments.Length > 0 && Enum.TryParse<SettingsSection>(segments[0], true, out var section) &&
+                section is SettingsSection.PlaybackLib or SettingsSection.LyricsWindowMgr)
             {
-                var segments = protocolArgs.Uri.Segments.Select(s => s.Trim('/')).Where(s => !string.IsNullOrEmpty(s)).ToArray();
-                if (segments.Length > 0 && Enum.TryParse<SettingsSection>(segments[0], true, out var section) &&
-                    section is SettingsSection.PlaybackLib or SettingsSection.LyricsWindowMgr)
+                windowManagerProvider.OpenOrShowWindow<SettingsWindow>();
+                var settingsPageViewModel = Ioc.Default.GetRequiredService<SettingsPageViewModel>();
+
+                string? subsectionString = segments.Length > 1 ? segments[1] : null;
+                string? param = segments.Length > 2 ? segments[2] : null;
+
+                // Support both Tag/Param and Param/Tag formats
+                if (segments.Length > 2 && !TryParseSettingsSubsection(section, subsectionString, out _) && TryParseSettingsSubsection(section, param, out _))
                 {
-                    windowManagerProvider.OpenOrShowWindow<SettingsWindow>();
-                    var settingsPageViewModel = Ioc.Default.GetRequiredService<SettingsPageViewModel>();
+                    (subsectionString, param) = (param, subsectionString);
+                }
 
-                    string? subsectionString = segments.Length > 1 ? segments[1] : null;
-                    string? param = segments.Length > 2 ? segments[2] : null;
-
-                    // Support both Tag/Param and Param/Tag formats
-                    if (segments.Length > 2 && !TryParseSettingsSubsection(section, subsectionString, out _) && TryParseSettingsSubsection(section, param, out _))
+                if (!string.IsNullOrEmpty(subsectionString) && TryParseSettingsSubsection(section, subsectionString, out var subsection))
+                {
+                    var searchItem = new SettingSearchItem
                     {
-                        (subsectionString, param) = (param, subsectionString);
+                        Section = section,
+                        Subsection = subsection,
+                        TargetParameter = param
+                    };
+
+                    // Parse guid if possible
+                    if (!string.IsNullOrEmpty(param) && Guid.TryParse(param, out var guidParam))
+                    {
+                        searchItem.TargetParameter = guidParam;
                     }
 
-                    if (!string.IsNullOrEmpty(subsectionString) && TryParseSettingsSubsection(section, subsectionString, out var subsection))
-                    {
-                        var searchItem = new SettingSearchItem
-                        {
-                            Section = section,
-                            Subsection = subsection,
-                            TargetParameter = param
-                        };
-
-                        // Parse guid if possible
-                        if (!string.IsNullOrEmpty(param) && Guid.TryParse(param, out var guidParam))
-                        {
-                            searchItem.TargetParameter = guidParam;
-                        }
-
-                        settingsPageViewModel.NavigateToSettingSearchItem(searchItem);
-                    }
-                    else
-                    {
-                        settingsPageViewModel.NavigateToSection(section);
-                    }
+                    settingsPageViewModel.NavigateToSettingSearchItem(searchItem);
+                }
+                else
+                {
+                    settingsPageViewModel.NavigateToSection(section);
                 }
             }
-            else if (protocolArgs.Uri.Host == "stats")
-            {
-                windowManagerProvider.OpenOrShowWindow<StatsDashboardWindow>();
-            }
+        }
+        else if (uri.Host == "stats")
+        {
+            windowManagerProvider.OpenOrShowWindow<StatsDashboardWindow>();
         }
     }
 

@@ -4,7 +4,7 @@
 
 BetterLyrics Lite 是基于 BetterLyrics 的 Windows 歌词播放器，保留标准模式、任务栏模式、播放源接入、同步歌词和音乐报告。
 
-[下载 Windows x64 安装包](https://github.com/DrivingGodJ/BetterLyrics-HDR/releases/latest) · [安装与构建指南](docs/INSTALL.LITE.md)
+[下载 Windows x64 便携版](https://github.com/DrivingGodJ/BetterLyrics-HDR/releases/latest) · [安装与构建指南](docs/INSTALL.LITE.md)
 
 - **标准模式**让左侧封面填满窗口高度，并给右侧歌词留出至少一半的宽度。歌名和歌手随窗口尺寸调整。
 - **任务栏模式**在任务栏显示当前歌词，背景配色随歌曲封面变化。两种窗口都可以在设置中自定义。

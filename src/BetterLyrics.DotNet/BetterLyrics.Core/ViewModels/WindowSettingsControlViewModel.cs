@@ -17,17 +17,21 @@ public partial class WindowSettingsControlViewModel : ObservableObject, ITransie
 {
     private readonly ISettingsService _settingsService;
     private readonly IMonitorProvider _monitorProvider;
+    private readonly IMonitorBindingService _monitorBindingService;
     private readonly IAppUIThreadProvider _appUiThreadProvider;
 
     private bool _isAttached;
     private LyricsWindowStatus? _boundStatus;
     private bool _isStatusSubscribed;
+    private bool _isSyncingSelectedMonitor;
 
     public WindowSettingsControlViewModel(ISettingsService settingsService,
-        IMonitorProvider monitorProvider, IAppUIThreadProvider appUiThreadProvider)
+        IMonitorProvider monitorProvider, IMonitorBindingService monitorBindingService,
+        IAppUIThreadProvider appUiThreadProvider)
     {
         _settingsService = settingsService;
         _monitorProvider = monitorProvider;
+        _monitorBindingService = monitorBindingService;
         _appUiThreadProvider = appUiThreadProvider;
 
         ReloadMonitors(force: false);
@@ -36,6 +40,8 @@ public partial class WindowSettingsControlViewModel : ObservableObject, ITransie
     [ObservableProperty] public partial LyricsWindowStatus? LyricsWindowStatus { get; set; }
 
     [ObservableProperty] public partial bool IsManaged { get; set; }
+
+    [ObservableProperty] public partial MonitorInfo? SelectedMonitor { get; set; }
 
     public ObservableCollection<MonitorInfo> Monitors { get; } = [];
 
@@ -69,6 +75,14 @@ public partial class WindowSettingsControlViewModel : ObservableObject, ITransie
         SubscribeStatus();
 
         IsManaged = status != null && _settingsService.AppSettings.WindowBoundsRecords.Contains(status);
+        SyncSelectedMonitor();
+    }
+
+    partial void OnSelectedMonitorChanged(MonitorInfo? value)
+    {
+        if (_isSyncingSelectedMonitor || value is null || _boundStatus is null) return;
+
+        _monitorBindingService.BindToMonitor(_boundStatus, value);
     }
 
     private void SubscribeStatus()
@@ -89,19 +103,51 @@ public partial class WindowSettingsControlViewModel : ObservableObject, ITransie
 
     private void BoundStatus_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(LyricsWindowStatus.MonitorDeviceName)) return;
+        if (e.PropertyName is nameof(LyricsWindowStatus.MonitorDeviceName)
+            or nameof(LyricsWindowStatus.MonitorDevicePath)
+            or nameof(LyricsWindowStatus.MonitorEdid))
+        {
+            SyncSelectedMonitor();
+        }
+    }
 
-        var status = _boundStatus;
-        if (status is null) return;
+    private void SyncSelectedMonitor()
+    {
+        _isSyncingSelectedMonitor = true;
+        try
+        {
+            var status = _boundStatus;
+            if (status is null)
+            {
+                SelectedMonitor = null;
+                return;
+            }
 
-        // The combo box stores the GDI name because it is what the Win32 window APIs use.
-        // Keep the persisted identity in sync with the selected monitor.
-        var monitor = _monitorProvider.ResolveMonitor(null, null, status.MonitorDeviceName);
-        if (monitor is null) return;
+            var resolved = _monitorProvider.ResolveMonitor(
+                status.MonitorDevicePath,
+                status.MonitorEdid,
+                status.MonitorDeviceName);
 
-        if (!string.IsNullOrEmpty(monitor.DevicePath)) status.MonitorDevicePath = monitor.DevicePath;
-        if (!string.IsNullOrEmpty(monitor.EdidId)) status.MonitorEdid = monitor.EdidId;
-        status.MonitorBounds = _monitorProvider.GetMonitorRectFromDeviceName(monitor.GdiDeviceName);
+            if (resolved is null)
+            {
+                SelectedMonitor = null;
+                return;
+            }
+
+            var matched = Monitors.FirstOrDefault(m =>
+                (!string.IsNullOrWhiteSpace(resolved.DevicePath) &&
+                 string.Equals(m.DevicePath?.Trim(), resolved.DevicePath.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(resolved.EdidId) &&
+                 string.Equals(m.EdidId?.Trim(), resolved.EdidId.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(resolved.GdiDeviceName) &&
+                 string.Equals(m.GdiDeviceName?.Trim(), resolved.GdiDeviceName.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+            SelectedMonitor = matched;
+        }
+        finally
+        {
+            _isSyncingSelectedMonitor = false;
+        }
     }
 
     private void MonitorProvider_MonitorsChanged(object? sender, EventArgs e)
@@ -128,6 +174,8 @@ public partial class WindowSettingsControlViewModel : ObservableObject, ITransie
             for (var i = 0; i < monitors.Count; i++)
             {
                 if (!string.Equals(Monitors[i].DevicePath, monitors[i].DevicePath,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(Monitors[i].GdiDeviceName, monitors[i].GdiDeviceName,
                         StringComparison.OrdinalIgnoreCase))
                 {
                     isSame = false;
@@ -135,14 +183,28 @@ public partial class WindowSettingsControlViewModel : ObservableObject, ITransie
                 }
             }
 
-            if (isSame) return;
+            if (isSame)
+            {
+                SyncSelectedMonitor();
+                return;
+            }
         }
 
-        Monitors.Clear();
-        foreach (var monitor in monitors)
+        _isSyncingSelectedMonitor = true;
+        try
         {
-            Monitors.Add(monitor);
+            Monitors.Clear();
+            foreach (var monitor in monitors)
+            {
+                Monitors.Add(monitor);
+            }
         }
+        finally
+        {
+            _isSyncingSelectedMonitor = false;
+        }
+
+        SyncSelectedMonitor();
 
         // Do not rewrite the binding here. A monitor can be temporarily unavailable (for
         // example when the user switches to "PC screen only"), and silently rebinding the

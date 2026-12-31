@@ -52,24 +52,27 @@
                                 </ComboBox>
                             </controls:SettingsCard>
 
-                            <controls:SettingsCard x:Uid="SettingsPageDockMonitor" IsEnabled="{x:Bind LyricsWindowStatus.IsWorkArea, Mode=OneWay}">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <ComboBox
-                                        DisplayMemberPath="DisplayName"
-                                        ItemsSource="{x:Bind ViewModel.Monitors, Mode=OneWay}"
-                                        SelectedValue="{x:Bind LyricsWindowStatus.MonitorDeviceName, Mode=TwoWay}"
-                                        SelectedValuePath="GdiDeviceName" />
-                                    <Button
-                                        Click="RefreshMonitorButton_Click"
-                                        Content="{ui:FontIcon FontFamily={StaticResource SegoeFluentIcons},
-                                                              FontSize=12,
-                                                              Glyph=&#xE72C;}"
-                                        Style="{ThemeResource GhostButtonStyle}" />
-                                </StackPanel>
-                            </controls:SettingsCard>
-
                         </controls:SettingsExpander.Items>
                     </controls:SettingsExpander>
+                    <!--  目标显示器  -->
+                    <controls:SettingsCard
+                        x:Uid="SettingsPageDockMonitor"
+                        HeaderIcon="{ui:FontIcon FontFamily={StaticResource SegoeFluentIcons},
+                                                 Glyph=&#xE7F4;}"
+                        Visibility="{x:Bind ViewModel.IsManaged, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ComboBox
+                                DisplayMemberPath="DisplayName"
+                                ItemsSource="{x:Bind ViewModel.Monitors, Mode=OneWay}"
+                                SelectedItem="{x:Bind ViewModel.SelectedMonitor, Mode=TwoWay}" />
+                            <Button
+                                Click="RefreshMonitorButton_Click"
+                                Content="{ui:FontIcon FontFamily={StaticResource SegoeFluentIcons},
+                                                      FontSize=12,
+                                                      Glyph=&#xE72C;}"
+                                Style="{ThemeResource GhostButtonStyle}" />
+                        </StackPanel>
+                    </controls:SettingsCard>
                     <!--  任务栏固定位置  -->
                     <controls:SettingsCard
                         x:Uid="SettingsPageTaskbarPlacement"

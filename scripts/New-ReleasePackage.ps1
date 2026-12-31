@@ -2,44 +2,71 @@ param(
     [Parameter(Mandatory)][string]$BuildOutput,
     [Parameter(Mandatory)][string]$StagingDirectory,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [Parameter(Mandatory)][string]$SdkBin,
-    [Parameter(Mandatory)][string]$CertificateThumbprint,
+    [string]$Version = '',
     [ValidateSet('x64', 'x86', 'arm64')][string]$Architecture = 'x64'
 )
 
 $ErrorActionPreference = 'Stop'
-$project = Join-Path $PSScriptRoot '..\src\BetterLyrics.DotNet\BetterLyrics.WinUI3\BetterLyrics.WinUI3 (Package)'
-$build = (Resolve-Path -LiteralPath $BuildOutput).Path
-$sdk = (Resolve-Path -LiteralPath $SdkBin).Path
-$certificate = Get-Item -LiteralPath "Cert:\CurrentUser\My\$CertificateThumbprint"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-[xml]$manifest = Get-Content -Raw -LiteralPath (Join-Path $project 'Package.appxmanifest')
-if ($certificate.Subject -ne $manifest.Package.Identity.Publisher -or !$certificate.HasPrivateKey) {
-    throw 'The signing certificate must have a private key and match the publisher in Package.appxmanifest.'
+$build = (Resolve-Path -LiteralPath $BuildOutput).Path
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $csprojPath = Join-Path $PSScriptRoot '..\src\BetterLyrics.DotNet\BetterLyrics.WinUI3\BetterLyrics.WinUI3\BetterLyrics.WinUI3.csproj'
+    [xml]$csproj = Get-Content -Raw -LiteralPath $csprojPath
+    $Version = ($csproj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        throw 'Could not determine version from BetterLyrics.WinUI3.csproj. Pass -Version explicitly.'
+    }
 }
-$manifest.Package.Identity.SetAttribute('ProcessorArchitecture', $Architecture)
-$manifest.Package.Applications.Application.Executable = 'BetterLyrics.WinUI3.exe'
-$manifest.Package.Applications.Application.EntryPoint = 'Windows.FullTrustApplication'
 
 if (Test-Path -LiteralPath $StagingDirectory) { throw 'Choose a new staging directory.' }
 New-Item -ItemType Directory -Path $StagingDirectory, $OutputDirectory -Force | Out-Null
-$staging = (Resolve-Path -LiteralPath $StagingDirectory).Path
+$stagingRoot = (Resolve-Path -LiteralPath $StagingDirectory).Path
 $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
+$appStaging = Join-Path $stagingRoot 'BetterLyrics-Lite'
+New-Item -ItemType Directory -Path $appStaging -Force | Out-Null
 
-& robocopy.exe $build $staging /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XF '*.pdb' '*.lib' '*.exp' 'AppxManifest.xml'
+& robocopy.exe $build $appStaging /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XF '*.pdb' '*.lib' '*.exp' 'AppxManifest.xml'
 if ($LASTEXITCODE -ge 8) { throw "Could not stage the build. Robocopy exit code $LASTEXITCODE." }
-Copy-Item -LiteralPath (Join-Path $staging 'BetterLyrics.WinUI3.pri') -Destination (Join-Path $staging 'resources.pri') -Force
-Copy-Item -LiteralPath (Join-Path $project 'Images') -Destination $staging -Recurse
-foreach ($name in 'StoreLogo','Square150x150Logo','Square44x44Logo','Wide310x150Logo','SmallTile','LargeTile') {
-    Copy-Item -LiteralPath (Join-Path $staging "Images\$name.scale-100.png") -Destination (Join-Path $staging "Images\$name.png")
-}
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE') -Destination $staging
-$manifest.Save((Join-Path $staging 'AppxManifest.xml'))
 
-$package = Join-Path $output ('BetterLyrics-Lite-{0}-{1}.msix' -f $manifest.Package.Identity.Version, $Architecture)
-& (Join-Path $sdk 'makeappx.exe') pack /d $staging /p $package /o
-if ($LASTEXITCODE) { throw "MakeAppx failed with exit code $LASTEXITCODE." }
-& (Join-Path $sdk 'signtool.exe') sign /fd SHA256 /sha1 $CertificateThumbprint $package
-if ($LASTEXITCODE) { throw "SignTool failed with exit code $LASTEXITCODE." }
-Export-Certificate -Cert $certificate -FilePath (Join-Path $output 'BetterLyrics-HDR-Publisher.cer') -Force | Out-Null
-Get-FileHash -Algorithm SHA256 -LiteralPath $package
+$appPri = Join-Path $appStaging 'BetterLyrics.WinUI3.pri'
+if (Test-Path -LiteralPath $appPri) {
+    Copy-Item -LiteralPath $appPri -Destination (Join-Path $appStaging 'resources.pri') -Force
+}
+
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE') -Destination $appStaging -Force
+
+$requiredFiles = @(
+    'BetterLyrics.WinUI3.exe',
+    'resources.pri',
+    'Logo.ico',
+    'Assets\Logo.ico',
+    'Assets\LogoWhite.ico',
+    'Assets\LogoBlack.ico',
+    'Assets\Fonts\SegoeFluentIcons.ttf',
+    'Microsoft.WinUI.dll'
+)
+foreach ($relativePath in $requiredFiles) {
+    $fullPath = Join-Path $appStaging $relativePath
+    if (-not (Test-Path -LiteralPath $fullPath)) {
+        throw "Required runtime file is missing from the staged package: $relativePath"
+    }
+}
+
+$zipName = 'BetterLyrics-Lite-{0}-{1}-portable.zip' -f $Version, $Architecture
+$zipPath = Join-Path $output $zipName
+if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+
+[System.IO.Compression.ZipFile]::CreateFromDirectory(
+    $appStaging,
+    $zipPath,
+    [System.IO.Compression.CompressionLevel]::Optimal,
+    $true)
+
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+$sumsPath = Join-Path $output 'SHA256SUMS.txt'
+[System.IO.File]::WriteAllText($sumsPath, "$hash  $zipName`n", [System.Text.UTF8Encoding]::new($false))
+
+Write-Host "Packaged: $zipPath"
+Write-Host "SHA256:   $hash"

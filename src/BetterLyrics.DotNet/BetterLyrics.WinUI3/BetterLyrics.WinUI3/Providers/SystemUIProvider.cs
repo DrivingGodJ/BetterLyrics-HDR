@@ -11,7 +11,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using Vanara.PInvoke;
-using Windows.Globalization;
+using Microsoft.Windows.Globalization;
 
 namespace BetterLyrics.WinUI3.Providers;
 
@@ -147,7 +147,14 @@ public class SystemUIProvider : ISystemUIProvider
 
     public void SetAppLanguage(string languageCode)
     {
-        ApplicationLanguages.PrimaryLanguageOverride = languageCode;
+        try
+        {
+            ApplicationLanguages.PrimaryLanguageOverride = languageCode;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"设置应用语言失败: {ex.Message}");
+        }
     }
 
     private static string GetCurrentWallpaper(AppRect? monitorBounds = null)

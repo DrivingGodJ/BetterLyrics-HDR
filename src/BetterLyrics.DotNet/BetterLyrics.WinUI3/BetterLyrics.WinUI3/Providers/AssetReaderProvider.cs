@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using Windows.Storage;
 
 namespace BetterLyrics.WinUI3.Providers;
 
@@ -12,50 +11,51 @@ namespace BetterLyrics.WinUI3.Providers;
 /// </summary>
 public class AssetReaderProvider : IAssetReaderProvider
 {
-    private static string FormatAssetPath(string assetFilename)
+    private static string ResolveAssetFilePath(string assetFilename)
     {
         if (string.IsNullOrWhiteSpace(assetFilename))
         {
             throw new ArgumentException("Filename cannot be null or whitespace", nameof(assetFilename));
         }
 
-        if (assetFilename.StartsWith("ms-appx://", StringComparison.OrdinalIgnoreCase))
+        string relativePath;
+        if (Uri.TryCreate(assetFilename, UriKind.Absolute, out var uri) &&
+            string.Equals(uri.Scheme, "ms-appx", StringComparison.OrdinalIgnoreCase))
         {
-            return assetFilename;
+            relativePath = uri.AbsolutePath;
+        }
+        else
+        {
+            relativePath = assetFilename;
         }
 
-        string normalizedPath = assetFilename.Replace('\\', '/').TrimStart('/');
+        relativePath = relativePath.Replace('\\', '/').TrimStart('/');
 
-        if (!normalizedPath.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase))
+        if (!relativePath.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase))
         {
-            normalizedPath = $"Assets/{normalizedPath}";
+            relativePath = $"Assets/{relativePath}";
         }
 
-        return $"ms-appx:///{normalizedPath}";
+        return Path.Combine(AppContext.BaseDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
     }
 
-    public async Task<Stream> GetAssetStreamAsync(string assetFilename)
+    public Task<Stream> GetAssetStreamAsync(string assetFilename)
     {
-        var uri = new Uri(FormatAssetPath(assetFilename));
-        StorageFile file = await StorageFile.GetFileFromApplicationUriAsync(uri);
-
-        return await file.OpenStreamForReadAsync();
+        var fullPath = ResolveAssetFilePath(assetFilename);
+        Stream stream = File.OpenRead(fullPath);
+        return Task.FromResult(stream);
     }
 
     public async Task<List<string>> ReadAllLinesAsync(string assetFilename)
     {
-        var uri = new Uri(FormatAssetPath(assetFilename));
-        StorageFile file = await StorageFile.GetFileFromApplicationUriAsync(uri);
-
-        var lines = await FileIO.ReadLinesAsync(file);
-        return new List<string>(lines);
+        var fullPath = ResolveAssetFilePath(assetFilename);
+        var lines = await File.ReadAllLinesAsync(fullPath);
+        return [.. lines];
     }
 
     public async Task<string> ReadAllTextAsync(string assetFilename)
     {
-        var uri = new Uri(FormatAssetPath(assetFilename));
-        StorageFile file = await StorageFile.GetFileFromApplicationUriAsync(uri);
-
-        return await FileIO.ReadTextAsync(file);
+        var fullPath = ResolveAssetFilePath(assetFilename);
+        return await File.ReadAllTextAsync(fullPath);
     }
 }

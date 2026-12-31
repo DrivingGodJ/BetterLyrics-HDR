@@ -2,16 +2,17 @@
 
 # 安装 BetterLyrics Lite
 
-从 [最新 Release](https://github.com/DrivingGodJ/BetterLyrics-HDR/releases/latest) 下载 Windows x64 的 `.msix` 安装包和发布者证书 `BetterLyrics-HDR-Publisher.cer`。安装包已包含 .NET 和 Windows App SDK 运行时。
+从 [最新 Release](https://github.com/DrivingGodJ/BetterLyrics-HDR/releases/latest) 下载 Windows x64 免签名便携包 `BetterLyrics-Lite-<版本>-x64-portable.zip`（以及可选的 `SHA256SUMS.txt` 用于校验文件）。压缩包已包含 .NET 和 Windows App SDK 运行时，**无需导入任何证书**。
 
-1. 首次安装时，将 Release 提供的发布者证书导入**本地计算机 → 受信任的人**。也可在管理员 PowerShell 中运行下方命令。已安装同一张证书时可跳过这步。
-2. 双击 `.msix` 安装，从开始菜单打开 **BetterLyrics Lite**。
+1. 将压缩包解压到固定目录（例如 `D:\Apps\BetterLyrics-Lite`）。
+2. 双击运行 `BetterLyrics-Lite\BetterLyrics.WinUI3.exe`。
+3. 由于软件未进行商业代码签名，首次运行时若出现 Windows SmartScreen 提示，点击**更多信息 → 仍要运行**即可。
 
-```powershell
-Import-Certificate -FilePath .\BetterLyrics-HDR-Publisher.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-```
+## 数据目录与旧版 MSIX 迁移
 
-Lite 新版可直接覆盖安装旧版 Lite。旧版 BetterLyrics HDR 使用独立的应用标识和数据目录，可与 Lite 并存。
+便携版将数据保存在 `%LocalAppData%\BetterLyricsLite`（`LocalState` 与 `LocalCache`）。首次启动时，若检测到旧版 MSIX Lite 的配置（`%LocalAppData%\Packages\DrivingGodJ.BetterLyricsLite_*`），程序会自动**复制**原有设置、听歌记录和歌词/封面缓存到新目录，不会删除旧版数据。
+
+升级便携版时，退出程序后用新版文件覆盖原解压目录即可。旧版 BetterLyrics HDR 使用独立的应用标识和数据目录，可与 Lite 并存。
 
 ## 从源码构建
 
@@ -23,4 +24,12 @@ dotnet restore $project -p:Platform=x64 -r win-x64 -p:SelfContained=true --sourc
 dotnet build $project --no-restore -c Release -p:Platform=x64 -r win-x64 --self-contained -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -p:GenerateAppxPackageOnBuild=false -p:AppxPackageSigningEnabled=false
 ```
 
-使用 [New-ReleasePackage.ps1](../scripts/New-ReleasePackage.ps1) 将上一步生成的 `bin/x64/Release/net10.0-windows10.0.26100.0/win-x64` 封装为 MSIX。传入包含 `makeappx.exe` 和 `signtool.exe` 的 Windows SDK 目录，以及个人证书库中的代码签名证书指纹。证书的 Subject 必须和 [Package.appxmanifest](<../src/BetterLyrics.DotNet/BetterLyrics.WinUI3/BetterLyrics.WinUI3 (Package)/Package.appxmanifest>) 中的 Publisher 匹配。
+使用 [New-ReleasePackage.ps1](../scripts/New-ReleasePackage.ps1) 将上一步生成的 `bin/x64/Release/net10.0-windows10.0.26100.0/win-x64` 打包为免签名便携 ZIP（同时生成 `SHA256SUMS.txt`）。
+
+```powershell
+.\scripts\New-ReleasePackage.ps1 `
+  -BuildOutput 'src/BetterLyrics.DotNet/BetterLyrics.WinUI3/BetterLyrics.WinUI3/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64' `
+  -StagingDirectory 'release-staging' `
+  -OutputDirectory 'release-out' `
+  -Architecture x64
+```

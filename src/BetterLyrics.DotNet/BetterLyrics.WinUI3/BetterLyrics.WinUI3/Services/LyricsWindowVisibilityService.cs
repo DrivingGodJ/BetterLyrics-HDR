@@ -21,7 +21,8 @@ namespace BetterLyrics.WinUI3.Services;
 public sealed class LyricsWindowVisibilityService : ILyricsWindowVisibilityService,
     IRecipient<CurrentIsPlayingChangedMessage>,
     IRecipient<CurrentMediaSourceProviderChangedMessage>,
-    IRecipient<LyricsWindowAutoHideConfigChangedMessage>
+    IRecipient<LyricsWindowAutoHideConfigChangedMessage>,
+    IRecipient<LyricsWindowWorkAreaConfigChangedMessage>
 {
     private readonly ISettingsService _settingsService;
     private readonly IWindowManagerProvider _windowManagerProvider;
@@ -99,6 +100,17 @@ public sealed class LyricsWindowVisibilityService : ILyricsWindowVisibilityServi
     }
 
     public void Receive(LyricsWindowAutoHideConfigChangedMessage message)
+    {
+        if (!_initialized) return;
+
+        _appUIThreadProvider.Execute(() =>
+        {
+            if (!IsManaged(message.Sender)) return;
+            Schedule(message.Sender, 0, allowCreate: false);
+        });
+    }
+
+    public void Receive(LyricsWindowWorkAreaConfigChangedMessage message)
     {
         if (!_initialized) return;
 
@@ -255,7 +267,8 @@ public sealed class LyricsWindowVisibilityService : ILyricsWindowVisibilityServi
     private bool IsTargetMonitorConnected(LyricsWindowStatus status)
     {
         if (string.IsNullOrEmpty(status.MonitorDeviceName) &&
-            string.IsNullOrEmpty(status.MonitorDevicePath))
+            string.IsNullOrEmpty(status.MonitorDevicePath) &&
+            string.IsNullOrEmpty(status.MonitorEdid))
         {
             return true;
         }

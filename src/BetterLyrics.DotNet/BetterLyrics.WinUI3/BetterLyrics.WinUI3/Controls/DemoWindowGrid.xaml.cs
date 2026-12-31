@@ -24,6 +24,7 @@ public sealed partial class DemoWindowGrid : UserControl
     private readonly ISettingsService _settingsService = Ioc.Default.GetRequiredService<ISettingsService>();
     private readonly IWindowManagerProvider _windowManagerProvider = Ioc.Default.GetRequiredService<IWindowManagerProvider>();
     private readonly IMonitorProvider _monitorProvider = Ioc.Default.GetRequiredService<IMonitorProvider>();
+    private readonly IMonitorBindingService _monitorBindingService = Ioc.Default.GetRequiredService<IMonitorBindingService>();
 
     private LyricsWindowStatus? _subscribedStatus;
 
@@ -113,6 +114,8 @@ public sealed partial class DemoWindowGrid : UserControl
     private void OpenButton_Click(object sender, RoutedEventArgs e)
     {
         var status = (LyricsWindowStatus)((FrameworkElement)sender).DataContext;
+        _monitorBindingService.EnsureConnectedForUserOpen(status);
+
         // 多窗口模式
         if (_settingsService.AppSettings.GeneralSettings.MultiNowPlayingWindowMode)
         {
@@ -145,7 +148,8 @@ public sealed partial class DemoWindowGrid : UserControl
         var status = LyricsWindowStatus;
         if (status == null ||
             (string.IsNullOrEmpty(status.MonitorDeviceName) &&
-             string.IsNullOrEmpty(status.MonitorDevicePath)))
+             string.IsNullOrEmpty(status.MonitorDevicePath) &&
+             string.IsNullOrEmpty(status.MonitorEdid)))
         {
             DisconnectedWarningGrid.Visibility = Visibility.Collapsed;
             return;

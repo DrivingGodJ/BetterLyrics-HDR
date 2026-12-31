@@ -285,7 +285,7 @@ public static class DisplayConfigMonitorHook
             {
                 if (edid[i] == 0 && edid[i + 1] == 0 && edid[i + 3] == 0xFF)
                 {
-                    var text = Encoding.ASCII.GetString(edid, i + 5, 13).TrimEnd('\0', ' ');
+                    var text = Encoding.ASCII.GetString(edid, i + 5, 13).Trim('\0', ' ', '\r', '\n');
                     if (!string.IsNullOrWhiteSpace(text)) return text;
                 }
             }

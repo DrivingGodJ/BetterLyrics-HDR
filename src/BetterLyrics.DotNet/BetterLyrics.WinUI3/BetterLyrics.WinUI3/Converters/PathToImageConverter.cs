@@ -23,7 +23,17 @@ public partial class PathToImageConverter : IValueConverter
             }
             else if (outUri.Scheme == "ms-appx")
             {
-                targetPath = outUri.AbsoluteUri;
+                if (!PackageIdentityHelper.IsPackaged)
+                {
+                    var localPath = Path.Combine(
+                        AppContext.BaseDirectory,
+                        outUri.AbsolutePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                    targetPath = File.Exists(localPath) ? new Uri(localPath).AbsoluteUri : outUri.AbsoluteUri;
+                }
+                else
+                {
+                    targetPath = outUri.AbsoluteUri;
+                }
             }
         }
 

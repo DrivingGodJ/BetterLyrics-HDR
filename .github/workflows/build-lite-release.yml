@@ -1,0 +1,75 @@
+name: Build BetterLyrics Lite Portable Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version (defaults to BetterLyrics.WinUI3.csproj Version)'
+        required: false
+        default: '1.0.14.0'
+
+jobs:
+  build-lite-portable:
+    runs-on: windows-latest
+
+    env:
+      CORE_TESTS_PROJECT: src/BetterLyrics.DotNet/BetterLyrics.Core.Tests/BetterLyrics.Core.Tests.csproj
+      WINUI_PROJECT: src/BetterLyrics.DotNet/BetterLyrics.WinUI3/BetterLyrics.WinUI3/BetterLyrics.WinUI3.csproj
+      NUGET_ORG: https://api.nuget.org/v3/index.json
+      CTK_LABS: https://pkgs.dev.azure.com/dotnet/CommunityToolkit/_packaging/CommunityToolkit-Labs/nuget/v3/index.json
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Show .NET SDKs
+        run: dotnet --list-sdks
+
+      - name: Restore and run Core unit tests
+        run: |
+          dotnet restore "$env:CORE_TESTS_PROJECT" --source "$env:NUGET_ORG" --source "$env:CTK_LABS"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test "$env:CORE_TESTS_PROJECT" --no-restore -c Release --verbosity normal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Restore BetterLyrics Lite (win-x64 self-contained)
+        run: |
+          dotnet restore "$env:WINUI_PROJECT" `
+            -p:Platform=x64 -r win-x64 -p:SelfContained=true `
+            --source "$env:NUGET_ORG" --source "$env:CTK_LABS"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build BetterLyrics Lite (unpackaged win-x64 self-contained)
+        run: |
+          dotnet build "$env:WINUI_PROJECT" `
+            --no-restore -c Release -p:Platform=x64 -r win-x64 --self-contained `
+            -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true `
+            -p:GenerateAppxPackageOnBuild=false -p:AppxPackageSigningEnabled=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package unsigned portable ZIP
+        run: |
+          $version = "${{ inputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            [xml]$csproj = Get-Content -Raw -LiteralPath "$env:WINUI_PROJECT"
+            $version = ($csproj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          }
+          $buildOutput = 'src/BetterLyrics.DotNet/BetterLyrics.WinUI3/BetterLyrics.WinUI3/bin/x64/Release/net10.0-windows10.0.26100.0/win-x64'
+          & ./scripts/New-ReleasePackage.ps1 `
+            -BuildOutput $buildOutput `
+            -StagingDirectory 'release-staging' `
+            -OutputDirectory 'release-out' `
+            -Version $version `
+            -Architecture x64
+
+      - name: Upload portable release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BetterLyrics-Lite-Portable
+          path: release-out/*
+          if-no-files-found: error

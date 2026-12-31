@@ -1,11 +1,13 @@
 // 2025/6/23 by Zhe Fang
 
 using BetterLyrics.Core.Enums;
+using BetterLyrics.Core.Helpers;
 using BetterLyrics.Core.Interfaces.Providers;
 using BetterLyrics.Core.Interfaces.Services;
 using BetterLyrics.Core.Models.Domain;
 using BetterLyrics.Core.Models.Settings;
 using BetterLyrics.WinUI3.Constants;
+using BetterLyrics.WinUI3.Helpers;
 using BetterLyrics.WinUI3.Hooks;
 using BetterLyrics.WinUI3.Views;
 using CommunityToolkit.Mvvm.DependencyInjection;
@@ -392,19 +394,55 @@ public class WindowManagerProvider : IWindowManagerProvider
     {
         // The restart will be executed immediately.
         _logger.LogInformation("Restarting application. Arguments: {Arguments}.", args);
-        var failureReason = AppInstance.Restart(args);
-        _logger.LogInformation("Application restart requested. Result: {FailureReason}.", failureReason);
 
-        // If the restart fails, handle it here.
-        switch (failureReason)
+        if (PackageIdentityHelper.IsPackaged)
         {
-            case AppRestartFailureReason.RestartPending:
-                break;
-            case AppRestartFailureReason.NotInForeground:
-                break;
-            case AppRestartFailureReason.InvalidUser:
-                break;
+            var failureReason = AppInstance.Restart(args);
+            _logger.LogInformation("Application restart requested. Result: {FailureReason}.", failureReason);
+
+            // If the restart fails, handle it here.
+            switch (failureReason)
+            {
+                case AppRestartFailureReason.RestartPending:
+                    break;
+                case AppRestartFailureReason.NotInForeground:
+                    break;
+                case AppRestartFailureReason.InvalidUser:
+                    break;
+            }
+            return;
         }
+
+        try
+        {
+            var smtcService = Ioc.Default.GetService<ISmtcService>();
+            smtcService?.SaveCurrentPlaybackPosition();
+
+            var playbackStateService = Ioc.Default.GetService<IPlaybackStateService>();
+            playbackStateService?.TryWriteImmediately();
+
+            var settingsService = Ioc.Default.GetService<ISettingsService>();
+            settingsService?.TryWriteImmediately();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist application state during restart.");
+        }
+
+        EnsureAllWorkAreasReleased();
+
+        var exePath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(exePath))
+        {
+            var restartArgs = $"{UnpackagedStartupHelper.WaitPidArg} {Environment.ProcessId} {args}".Trim();
+            Process.Start(new ProcessStartInfo(exePath, restartArgs)
+            {
+                UseShellExecute = false
+            });
+        }
+
+        Program.DisposeServices();
+        Environment.Exit(0);
     }
 
     public void ExitApp()

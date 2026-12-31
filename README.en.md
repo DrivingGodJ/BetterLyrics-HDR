@@ -4,7 +4,7 @@
 
 BetterLyrics Lite is a Windows lyrics player based on BetterLyrics. It keeps two window styles, playback-source integration, synced lyrics, and listening reports.
 
-[Download the Windows x64 installer](https://github.com/DrivingGodJ/BetterLyrics-HDR/releases/latest) · [Install and build guide](docs/INSTALL.LITE.en.md)
+[Download the Windows x64 portable build](https://github.com/DrivingGodJ/BetterLyrics-HDR/releases/latest) · [Install and build guide](docs/INSTALL.LITE.en.md)
 
 - **Standard mode** fills the left side with full-height artwork and reserves at least half of the window width for lyrics. The track title and artist adapt to the window size.
 - **Taskbar mode** shows the current lyric in the taskbar and updates its background colors with the album art. Both window styles can be customized in settings.
