@@ -16,6 +16,9 @@
 #ifndef IconFile
   #define IconFile SourceDir + "\Logo.ico"
 #endif
+#ifndef MigrateScript
+  #define MigrateScript "Migrate-LegacyMsix.ps1"
+#endif
 
 [Setup]
 AppId={{B9F27C8E-4A31-4D9E-8F14-7D2C5C9A8E14}
@@ -50,9 +53,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "removelegacymsix"; Description: "Migrate data and remove legacy MSIX version of BetterLyrics Lite"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MigrateScript}"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
 Name: "{autoprograms}\BetterLyrics Lite"; Filename: "{app}\BetterLyrics.WinUI3.exe"; IconFilename: "{app}\Logo.ico"
@@ -75,10 +80,32 @@ begin
   Sleep(500);
 end;
 
+procedure RemoveLegacyMsixSafely();
+var
+  ResultCode: Integer;
+  ScriptPath: String;
+begin
+  ScriptPath := ExpandConstant('{tmp}\Migrate-LegacyMsix.ps1');
+  if FileExists(ScriptPath) then
+  begin
+    Exec('powershell.exe',
+      '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ScriptPath + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   StopRunningApp();
   Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('removelegacymsix') then
+  begin
+    RemoveLegacyMsixSafely();
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

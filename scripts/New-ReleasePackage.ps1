@@ -74,6 +74,7 @@ foreach ($relativePath in $requiredFiles) {
 }
 
 $issPath = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'BetterLyricsLite.iss')).Path
+$migrateScriptPath = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'Migrate-LegacyMsix.ps1')).Path
 $iconPath = (Resolve-Path -LiteralPath (Join-Path $appStaging 'Logo.ico')).Path
 $outputBase = 'BetterLyrics-Lite-{0}-{1}-Setup' -f $Version, $Architecture
 
@@ -85,6 +86,7 @@ Write-Host "Using ISCC: $iscc"
     "/DOutputBaseFilename=$outputBase" `
     "/DLicenseFile=$licensePath" `
     "/DIconFile=$iconPath" `
+    "/DMigrateScript=$migrateScriptPath" `
     $issPath
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE." }
 

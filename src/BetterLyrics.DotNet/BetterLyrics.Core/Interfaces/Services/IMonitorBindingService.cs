@@ -10,10 +10,12 @@ namespace BetterLyrics.Core.Interfaces.Services;
 public interface IMonitorBindingService
 {
     /// <summary>
-    /// Normalizes every lyrics window status. Safe to call on topology changes; monitors that are
-    /// currently unavailable keep their previous binding so that they can be restored later.
+    /// Normalizes every lyrics window status. When <paramref name="fallbackDisconnectedToPrimary"/>
+    /// is <c>false</c> (the default for runtime topology changes), unavailable monitors keep their
+    /// previous binding so that they can be restored later. When <c>true</c> (used at startup),
+    /// disconnected non-wallpaper windows fall back to the active primary monitor.
     /// </summary>
-    void NormalizeAll();
+    void NormalizeAll(bool fallbackDisconnectedToPrimary = false);
 
     /// <summary>
     /// Normalizes a single lyrics window status. Returns <c>true</c> when the binding could be

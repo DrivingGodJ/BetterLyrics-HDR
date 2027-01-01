@@ -11,7 +11,7 @@ Download the unsigned Windows x64 installer, `BetterLyrics-Lite-<version>-x64-Se
 
 ## Data directory and legacy MSIX migration
 
-BetterLyrics Lite stores data in `%LocalAppData%\BetterLyricsLite` (`LocalState` and `LocalCache`). On first launch, if an existing legacy MSIX Lite installation is found under `%LocalAppData%\Packages\DrivingGodJ.BetterLyricsLite_*`, settings, listening history, and lyrics/cover caches are automatically **copied** to the new directory without deleting the legacy data.
+BetterLyrics Lite stores data in `%LocalAppData%\BetterLyricsLite` (`LocalState` and `LocalCache`). By default, the installer safely **copies** settings, listening history, and lyrics/cover caches from any legacy MSIX Lite package (`DrivingGodJ.BetterLyricsLite_*`), verifies the settings file, and then removes the legacy MSIX package to prevent duplicate tray icons and startup entries (you can uncheck this task during setup).
 
 The previous BetterLyrics HDR edition uses its own app identity and data directory and can coexist with Lite.
 

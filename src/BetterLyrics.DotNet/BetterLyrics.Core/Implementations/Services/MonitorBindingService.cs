@@ -33,7 +33,7 @@ public sealed class MonitorBindingService : IMonitorBindingService, IDisposable
         // Migrate settings written by older versions (only a GDI name was persisted) and refresh
         // the runtime GDI names of bindings that already have a stable device path.
         LogMonitorTopology();
-        NormalizeAll();
+        NormalizeAll(fallbackDisconnectedToPrimary: true);
 
         _monitorProvider.MonitorsChanged += MonitorProvider_MonitorsChanged;
     }
@@ -56,11 +56,14 @@ public sealed class MonitorBindingService : IMonitorBindingService, IDisposable
         }
     }
 
-    public void NormalizeAll()
+    public void NormalizeAll(bool fallbackDisconnectedToPrimary = false)
     {
         foreach (var status in _settingsService.AppSettings.WindowBoundsRecords)
         {
-            Normalize(status);
+            if (!Normalize(status) && fallbackDisconnectedToPrimary)
+            {
+                EnsureConnectedForUserOpen(status);
+            }
         }
     }
 
@@ -183,7 +186,7 @@ public sealed class MonitorBindingService : IMonitorBindingService, IDisposable
 
             try
             {
-                _appUIThreadProvider.Execute(NormalizeAll);
+                _appUIThreadProvider.Execute(() => NormalizeAll(fallbackDisconnectedToPrimary: false));
             }
             catch (InvalidOperationException)
             {

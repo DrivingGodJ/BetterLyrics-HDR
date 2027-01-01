@@ -93,6 +93,46 @@ public sealed class MonitorBindingAndMigrationTests
     }
 
     [TestMethod]
+    public void NormalizeAll_OnStartupRebindsDisconnectedNonWallpaperWindowsOnly()
+    {
+        var (service, _, settings) = CreateFixture();
+        var standard = new LyricsWindowStatus
+        {
+            Name = "标准模式",
+            MonitorDeviceName = null!,
+            MonitorDevicePath = @"\\?\DISPLAY#SMKD1CE#virtual",
+            MonitorEdid = "AB4D:D1CE:2896458C-13E6",
+            MonitorBounds = new AppRect(0, 0, 3840, 2160),
+            WindowBounds = new AppRect(3000, 1600, 2847, 1280)
+        };
+        var wallpaper = new LyricsWindowStatus
+        {
+            Name = "壁纸模式",
+            WallpaperEngineBindingPath = @"C:\wallpapers\scene\project.json",
+            MonitorDeviceName = "\\\\.\\DISPLAY9",
+            MonitorDevicePath = @"\\?\DISPLAY#SMKD1CE#virtual",
+            MonitorEdid = "AB4D:D1CE:2896458C-13E6",
+            MonitorBounds = new AppRect(0, 0, 3840, 2160),
+            WindowBounds = new AppRect(468, 385, 1600, 900)
+        };
+        settings.AppSettings.WindowBoundsRecords.Add(standard);
+        settings.AppSettings.WindowBoundsRecords.Add(wallpaper);
+
+        service.NormalizeAll(fallbackDisconnectedToPrimary: true);
+
+        Assert.AreEqual(PrimaryMonitor.GdiDeviceName, standard.MonitorDeviceName);
+        Assert.AreEqual(PrimaryMonitor.DevicePath, standard.MonitorDevicePath);
+        Assert.AreEqual(PrimaryMonitor.EdidId, standard.MonitorEdid);
+        Assert.AreEqual(PrimaryBounds, standard.MonitorBounds);
+        Assert.IsTrue(standard.WindowBounds.IntersectsWith(PrimaryBounds));
+        Assert.IsTrue(standard.WindowBounds.Width <= PrimaryBounds.Width);
+
+        Assert.AreEqual("\\\\.\\DISPLAY9", wallpaper.MonitorDeviceName);
+        Assert.AreEqual(@"\\?\DISPLAY#SMKD1CE#virtual", wallpaper.MonitorDevicePath);
+        Assert.AreEqual("AB4D:D1CE:2896458C-13E6", wallpaper.MonitorEdid);
+    }
+
+    [TestMethod]
     public void BindToMonitor_UpdatesIdentityAndClampsBoundsForStandardAndTaskbarModes()
     {
         var (service, _, _) = CreateFixture();

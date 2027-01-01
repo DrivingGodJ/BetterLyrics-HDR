@@ -11,7 +11,7 @@
 
 ## 数据目录与旧版 MSIX 迁移
 
-BetterLyrics Lite 将数据保存在 `%LocalAppData%\BetterLyricsLite`（`LocalState` 与 `LocalCache`）。首次启动时，若检测到旧版 MSIX Lite 的配置（`%LocalAppData%\Packages\DrivingGodJ.BetterLyricsLite_*`），程序会自动**复制**原有设置、听歌记录和歌词/封面缓存到新目录，不会删除旧版数据。
+BetterLyrics Lite 将数据保存在 `%LocalAppData%\BetterLyricsLite`（`LocalState` 与 `LocalCache`）。安装器默认会安全地将旧版 MSIX Lite（`DrivingGodJ.BetterLyricsLite_*`）的设置、听歌记录和歌词/封面缓存**复制**到新目录，并在确认数据就绪后自动卸载旧版 MSIX，避免新旧版本同时运行或托盘重复（安装向导中可取消勾选此选项）。
 
 旧版 BetterLyrics HDR 使用独立的应用标识和数据目录，可与 Lite 并存。
 
